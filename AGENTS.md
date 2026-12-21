@@ -22,6 +22,11 @@ uv run ruff format .
 | `src/telescope_mcp/metadata.py` | Reads UCS metadata from WAV headers and copies it to edits |
 | `src/telescope_mcp/audio.py` | Edits, variations, analysis and saving |
 | `src/telescope_mcp/dsp.py` | Signal processing on NumPy arrays. No file access. |
+| `src/telescope_mcp/tools_*.py` | The other MCP tools, by area: discovery, compose and delivery |
+| `src/telescope_mcp/similar.py` | Measures sounds and ranks the ones most like a reference |
+| `src/telescope_mcp/shortlists.py` | Saved picks by project |
+| `src/telescope_mcp/compose.py`, `looping.py` | Layers, sequences, fitting to a length and loop joins |
+| `src/telescope_mcp/export.py`, `loudness.py` | Batch export, and BS.1770-4 loudness |
 | `src/telescope_mcp/config.py` | Finds Telescope's own files and the export folder |
 | `src/telescope_mcp/cli.py` | Terminal commands |
 
@@ -33,6 +38,9 @@ uv run ruff format .
   way in.
 - Never commit audio from a sound library. Tests generate their own.
 - Keep the project MIT. Don't add a GPL or AGPL dependency, such as pedalboard or Rubber Band.
+- Keep a tool call under about 45 seconds where you can, since some clients stop at 60. Long jobs
+  save their progress and say what's left.
+- `index.db` can be deleted and rebuilt, so anything the user would miss goes in its own file.
 - Raise `TelescopeError` for anything a user can fix, with a message that says how.
 - Nothing may print to standard output while the server runs, because MCP uses it.
 - When a tool changes, update `docs/agent-guide.md` and `docs/user-guide.md` too.

@@ -25,6 +25,10 @@ analyze_sound, and let the user's ears decide between close candidates.
 Search with the words a sound designer would tag, such as "whoosh fast airy". If a search is thin,
 try synonyms or browse with library_overview. Sounds are named and tagged in English.
 
+For "more like this one," use find_similar_sounds. To build something new, use layer_sounds,
+build_sequence or fit_to_length. To send many sounds to a project, or convert, edit or level them
+together, use export_sounds. Save the user's picks between chats with edit_shortlist.
+
 Original files are never changed. Every edit is saved as a new WAV file whose path is returned.
 """
 

@@ -3,7 +3,8 @@
 Let ChatGPT, Claude, Gemini or Grok search and edit the sounds you manage with
 [Telescope](https://ocularsounds.com/), the sample manager from Ocular Sounds. Ask for "a deep
 boom with a long tail" or "eight footsteps in heels that don't sound copied," and the assistant
-finds the files, plays you the candidates and saves edited copies.
+finds the files, plays you the candidates and saves edited copies. It can also layer sounds, build
+footstep sequences, loop ambiences, match loudness and send a whole batch to your project folder.
 
 Everything runs on your computer. The server makes no network requests, and your original files
 are never changed. Search results and measurements do go to whichever assistant you connect.
@@ -42,8 +43,8 @@ terminal.
 
 ## How it relates to Telescope
 
-Telescope 1.2.0 has no command line or API, so another program can't press its buttons. This
-server reads Telescope's folder list and collections, never writes to them, and does its own
+Telescope 1.2.0 has no command line or API, so this project does its own processing. This server
+reads Telescope's folder list and collections, never writes to them, and does its own
 searching and editing.
 
 - **Close to Telescope:** Normalize uses the same -0.5 dB target. Trim, fades and reverse do the

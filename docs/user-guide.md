@@ -29,6 +29,20 @@ timeline.
 The assistant can't hear. It works from the tags Ocular Sounds embeds in each file, along with
 measurements such as loudness and brightness. Your ears make the final call.
 
+## Find more like it, and keep your picks
+
+- "Find more like this one, but darker." You can also ask for brighter, shorter, longer, punchier
+  or softer.
+- "Save these two for the short film, and note that the first is for the door in scene 4."
+- "What did I pick for the short film?"
+
+The first similarity search has to measure your library, which takes a few minutes for a few
+thousand sounds. The assistant may need several calls to finish. Later searches take about a
+second.
+
+Your picks are kept in shortlists that last between chats. They're separate from Telescope's
+collections and don't show up in Telescope. Removing a pick never deletes a file.
+
 ## Edit a sound
 
 Ask in plain words, and combine steps in one request:
@@ -51,6 +65,32 @@ Ask in plain words, and combine steps in one request:
 If you like a set of variations, ask for the **seed**. The same seed and settings make the same
 set again.
 
+## Build a new sound
+
+- "Put this boom under that impact, with the whoosh ending right on the hit."
+- "Give me ten seconds of heels on wood, slowing to a stop."
+- "Make this riser exactly 3.5 seconds, and keep the hit at the end."
+- "Extend this rain to two minutes so it loops."
+
+Sequences work best with several recorded takes of the same sound. Ask for the **seed** if you
+want the same sequence again later. Listen to the joins in a loop before you use it.
+
+## Send sounds to your project
+
+Try: "Export these 12 sounds to D:\Film\Audio at 48 kHz, named by scene, all at the same loudness."
+In one request, the assistant can:
+
+- convert to 44.1, 48 or 96 kHz, and to 16-bit, 24-bit or 32-bit float
+- name the files one by one or from a pattern
+- make the same edits to every sound
+- match loudness to a number in LUFS (the standard unit for loudness), to one of your sounds, or to
+  the middle of the group
+- write a spreadsheet of what was exported, with each file's source and copyright text
+
+A sound that needs no change is copied exactly. Loudness matching only turns the level up or down.
+A sharp click may stop short of the target so it doesn't peak above -1 dB, and the result says by
+how much.
+
 ## Where edits go
 
 Your originals are never changed, and an edit never replaces an existing file. Edits are saved as
@@ -71,8 +111,8 @@ To see edits in Telescope, add that folder there as a library.
 - **A sound is missing.** Its drive may be disconnected, or the file may have moved. Reconnect the
   drive or ask for a rescan.
 - **Nothing matches.** Try other words for the same thing. The tags are in English.
-- **An edit is refused for length.** Edits take up to 15 minutes of audio and variations up to 60
-  seconds. Ask for part of the sound.
+- **An edit is refused for length.** Edits take up to 15 minutes of audio, and variations and
+  stretching up to 60 seconds. Ask for part of the sound.
 
 ## Update or remove
 

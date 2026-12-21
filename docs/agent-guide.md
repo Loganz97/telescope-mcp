@@ -11,7 +11,7 @@ a shell, use the same tools through the [command line](command-line.md).
 3. `analyze_sound` on the best two to five candidates.
 4. `play_sound` so the user can choose. This opens an app on their computer, so play one sound at
    a time and only when they'd expect it.
-5. `edit_sound` or `make_variations`.
+5. `edit_sound`, `make_variations` or one of the building tools below.
 6. Tell the user the saved path.
 
 You can't hear audio. Say what the tags and measurements show, and don't describe how a sound
@@ -35,10 +35,29 @@ Folder names in Ocular Sounds libraries carry information. Examples are `Stride/
 type), `Felt/Natural Piano Pings/C` (note), and `Shift/Shift - Designed` next to
 `Shift/Shift - Stems/<name>` (a finished sound and its layers).
 
+## Finding sounds like another one
+
+`find_similar_sounds` returns the closest matches to a sound, with a short reason for each. Use
+`steer` for darker, brighter, shorter, longer, punchier or softer. Filters work as they do in
+search.
+
+- While `not_measured_yet` is above 0, the scan isn't finished. Call again with the same options.
+  Each call takes about 30 seconds.
+- `match_on: "sound_only"` ignores tags. It can turn up useful sounds from unrelated categories,
+  and more misses.
+- Treat the results as candidates. They come from measurements and tags, so let the user listen.
+
+## Keeping picks
+
+`edit_shortlist` saves sounds with notes under a project name. `show_shortlist` lists the projects
+or shows one. Check it when the user comes back to earlier work. To remove a pick, use the pick
+number that `show_shortlist` returns.
+
 ## Reading an analysis
 
 | Field | How to use it |
 | --- | --- |
+| `loudness_lufs` | How loud it seems overall (ITU-R BS.1770-4). Compare it between sounds. |
 | `peak_db`, `average_db` | A large gap means a punchy sound. A small gap means a steady one. |
 | `brightness_hz` | Higher is brighter. Compare it between candidates. |
 | `band_share_percent` | Where the energy sits. A sub-heavy boom is mostly `low`. |
@@ -77,11 +96,59 @@ the copies are still recognizable, and `strong` for creatures and effects. Repor
 set can be made again. If the library already has several recorded takes, offer those first, since
 real takes sound better than processed copies.
 
+## Building new sounds
+
+**`layer_sounds`** mixes 2 to 12 sounds. Designed sounds rarely peak at their start, so to land two
+hits together, give both the same `at` and set `align` to `peak`:
+
+```json
+{
+  "layers": [
+    {"sound": 412, "at": 2.0, "align": "peak"},
+    {"sound": 87, "at": 2.0, "align": "peak", "gain_db": -4},
+    {"sound": 1530, "at": 2.0, "align": "end", "gain_db": -6}
+  ],
+  "output_name": "Vault door slam"
+}
+```
+
+The result lists where each layer starts, peaks and ends. Adjust and run it again.
+
+**`build_sequence`** places single hits over time. Pass several takes of one sound, and give `rate`
+with `duration` or `count`. Set a lower `end_rate` to slow down. For footsteps, 100 to 120 per
+minute is a walk. Each take should be one hit, so trim hits out of longer recordings first.
+
+**`fit_to_length`** makes a sound exactly as long as you ask. `auto` chooses a method and says why.
+For risers, `keep: "end"` saves the hit. For ambiences, `seamless_loop` gives a file that repeats.
+
+## Exporting a batch
+
+`export_sounds` does edits, channels and sample rate, loudness, then bit depth, in that order.
+
+```json
+{
+  "sounds": [{"sound": 12}, {"sound": 40, "name": "scene02_door"}],
+  "output_folder": "D:\\Film\\Audio",
+  "sample_rate": 48000,
+  "name_pattern": "scene02_{number}_{title}",
+  "match_loudness": {"target_lufs": -23},
+  "write_list": true
+}
+```
+
+- Put the whole job in one call. The median loudness and `{number}` depend on the full list.
+- If the result has `continue_with`, call again with exactly those arguments until it doesn't.
+- Read every entry in `results`. Each has a path or an error, and `short_by_lu` when a sound
+  couldn't reach the target.
+- `match_loudness` takes `target_lufs`, `like` (another sound), or `{}` for the group's median.
+
 ## What can go wrong
 
 - Errors are written to be acted on. Read the message, fix the input and try once more.
 - Ids stay the same across rescans, but a file that was moved gets a new one.
 - Only indexed sounds and files this server made can be opened. If the user names another file, ask
   before you index its folder.
+- Sounds several minutes long can take over a minute to edit, stretch or export with `operations`.
+  If the client gave up waiting, look for the finished file before you try again.
 - Variations of a long stereo sound take a few seconds each. Ask for fewer, or a shorter region,
   if the client has a time limit.
