@@ -168,7 +168,9 @@ def save(audio: np.ndarray, rate: int, source: Path, folder: Path, name: str) ->
         audio = audio * (10 ** (-0.1 / 20) / peak)
     part = folder / f".{uuid.uuid4().hex}.wav"
     try:
-        soundfile.write(part, audio.T, rate, subtype="PCM_24", format="WAV")
+        with soundfile.SoundFile(part, "w", rate, audio.shape[0], "PCM_24", format="WAV") as file:
+            for first in range(0, audio.shape[1], 1 << 20):  # in blocks, to spare memory
+                file.write(audio[:, first : first + (1 << 20)].T)
         copy_metadata(source, part)
         number = 1
         while True:
@@ -298,9 +300,15 @@ def edit(
     source = library.resolve(sound)
     name = clean_name(output_name or f"{source.stem}_edited")
     folder = resolve_output_folder(output_folder)
+    audio, rate = load_edited(source, operations)
+    return {"source": str(source), **save(audio, rate, source, folder, name)}
+
+
+def load_edited(source: Path, operations: list[Operation]) -> tuple[np.ndarray, int]:
+    """Read a sound and apply the operations to it, without saving anything."""
     steps = list(operations)
     start, end = 0.0, None
-    if isinstance(steps[0], Trim):  # read only the part that's kept
+    if steps and isinstance(steps[0], Trim):  # read only the part that's kept
         first = steps.pop(0)
         start, end = first.start, first.end
     audio, rate = load(source, start, end, MAX_EDIT_SECONDS)
@@ -308,7 +316,7 @@ def edit(
         audio = apply_step(audio, rate, step)
         if audio.shape[1] > MAX_EDIT_SECONDS * rate:
             raise TelescopeError(f"The result would be longer than {MAX_EDIT_SECONDS} s.")
-    return {"source": str(source), **save(audio, rate, source, folder, name)}
+    return audio, rate
 
 
 # Variations
@@ -319,6 +327,49 @@ STRENGTHS = {
     "medium": (1.5, 2.5, 0.15, 2.5, 0.06, 1.5),
     "strong": (4.0, 5.0, 0.35, 5.0, 0.15, 3.0),
 }
+
+
+def vary_copy(
+    audio: np.ndarray,
+    rate: int,
+    random: np.random.Generator,
+    slot: float,
+    *,
+    max_pitch: float,
+    max_volume: float,
+    max_pan: float,
+    max_eq: float,
+    max_stretch: float,
+    max_envelope: float,
+    link_pitch_and_volume: bool = False,
+    preserve_formants: bool = False,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """One slightly different copy. slot, from -1 to 1, sets the pitch; the rest is drawn here."""
+    pitch = slot * max_pitch
+    volume = (slot if link_pitch_and_volume else random.uniform(-1, 1)) * max_volume
+    position = random.uniform(-1, 1) * max_pan
+    speed = 1 + random.uniform(-1, 1) * max_stretch
+    low, mid, high = random.uniform(-1, 1, 3) * max_eq
+    out = dsp.shift(audio, rate, pitch, 1 / speed, preserve_formants)
+    out = dsp.apply_filters(
+        out,
+        dsp.tone("low_shelf", 200, rate, low),
+        dsp.tone("peak", 1200, rate, mid),
+        dsp.tone("high_shelf", 5000, rate, high),
+    )
+    out = _pan(out, position)
+    points = np.linspace(0, out.shape[1], 6)
+    curve = np.interp(
+        np.arange(out.shape[1]), points, random.uniform(-1, 1, points.size) * max_envelope
+    )
+    out = out * (10 ** ((volume + curve) / 20)).astype(np.float32)
+    return out, {
+        "pitch_semitones": round(pitch, 2),
+        "volume_db": round(volume, 2),
+        "pan": round(position, 2),
+        "length_percent": round(100 / speed, 1),
+        "eq_low_mid_high_db": [round(float(value), 1) for value in (low, mid, high)],
+    }
 
 
 def make_variations(
@@ -359,24 +410,20 @@ def make_variations(
     for number in range(1, count + 1):
         # Spread the main draw across the range, so no two variations land on nearly the same spot.
         slot = -1 + 2 * (((number - 1) * 0.618034 + 0.5 * random.random()) % 1)
-        pitch = slot * max_pitch
-        volume = (slot if link_pitch_and_volume else random.uniform(-1, 1)) * max_volume
-        position = random.uniform(-1, 1) * max_pan
-        speed = 1 + random.uniform(-1, 1) * max_stretch
-        low, mid, high = random.uniform(-1, 1, 3) * max_eq
-        out = dsp.shift(audio, rate, pitch, 1 / speed, preserve_formants)
-        out = dsp.apply_filters(
-            out,
-            dsp.tone("low_shelf", 200, rate, low),
-            dsp.tone("peak", 1200, rate, mid),
-            dsp.tone("high_shelf", 5000, rate, high),
+        out, changes = vary_copy(
+            audio,
+            rate,
+            random,
+            slot,
+            max_pitch=max_pitch,
+            max_volume=max_volume,
+            max_pan=max_pan,
+            max_eq=max_eq,
+            max_stretch=max_stretch,
+            max_envelope=max_envelope,
+            link_pitch_and_volume=link_pitch_and_volume,
+            preserve_formants=preserve_formants,
         )
-        out = _pan(out, position)
-        points = np.linspace(0, out.shape[1], 6)
-        curve = np.interp(
-            np.arange(out.shape[1]), points, random.uniform(-1, 1, points.size) * max_envelope
-        )
-        out = out * (10 ** ((volume + curve) / 20)).astype(np.float32)
         if preserve_length and out.shape[1] != source_length:
             guard = min(round(0.005 * rate), source_length)
             if out.shape[1] > source_length:
@@ -385,13 +432,7 @@ def make_variations(
             else:
                 out = np.pad(out, ((0, 0), (0, source_length - out.shape[1])))
         saved = save(out, rate, source, folder, f"{name} {number:02d}")
-        saved["changes"] = {
-            "pitch_semitones": round(pitch, 2),
-            "volume_db": round(volume, 2),
-            "pan": round(position, 2),
-            "length_percent": round(100 / speed, 1),
-            "eq_low_mid_high_db": [round(float(value), 1) for value in (low, mid, high)],
-        }
+        saved["changes"] = changes
         made.append(saved)
     return {"source": str(source), "seed": seed, "variations": made}
 

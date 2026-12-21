@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from . import TelescopeError, audio, config, library
+from . import TelescopeError, audio, config, library, tools_compose  # noqa: F401 - registers tools
 from .app import CREATE, READ, OutputFolder, OutputName, Sound, mcp, tool
 
 __all__ = ["mcp"]
