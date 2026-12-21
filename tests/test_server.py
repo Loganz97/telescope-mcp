@@ -39,3 +39,9 @@ def test_find_then_edit_over_mcp(sounds):
     )
     assert data(edited)["path"].endswith("_edited.wav")
     assert bad.is_error
+
+
+def test_misspelled_options_are_refused(sounds):
+    tools, (result,) = call(("search_sounds", {"query": "boom", "max_second": 3}))
+    assert result.is_error and "max_second" in result.content[0].text
+    assert all(tool.input_schema["additionalProperties"] is False for tool in tools)

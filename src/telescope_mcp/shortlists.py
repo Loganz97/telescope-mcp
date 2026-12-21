@@ -135,7 +135,9 @@ def change(
         result["removed"] = removed
     if not_found:
         result["not_found"] = not_found
-        result["note"] = "Use the pick numbers from show_shortlist, not sound ids."
+        result["note"] = (
+            "Use the pick numbers that show_shortlist returns. Sound ids don't work here."
+        )
     return result
 
 

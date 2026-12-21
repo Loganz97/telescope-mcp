@@ -47,6 +47,15 @@ OutputFolder = Annotated[
 ]
 
 
+def _reject_unknown_options(name: str) -> None:
+    """Make a misspelled option an error. The framework would drop it without a word."""
+    registered = mcp._tool_manager.get_tool(name)
+    options = registered.fn_metadata.arg_model
+    options.model_config["extra"] = "forbid"
+    options.model_rebuild(force=True)
+    registered.parameters = options.model_json_schema(by_alias=True)
+
+
 def tool(annotations: ToolAnnotations) -> Callable:
     def register(function: Callable) -> Callable:
         @functools.wraps(function)
@@ -57,6 +66,7 @@ def tool(annotations: ToolAnnotations) -> Callable:
                 raise ToolError(str(error)) from error
 
         mcp.tool(annotations=annotations)(wrapper)
+        _reject_unknown_options(function.__name__)
         return function
 
     return register
