@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Sound libraries are licensed content. Never commit audio.
+*.wav
+*.wave
+*.aif
+*.aiff
+*.flac
+*.mp3
+*.ogg
+*.zip
+*.db

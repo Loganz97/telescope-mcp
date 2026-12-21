@@ -1,0 +1,42 @@
+[project]
+name = "telescope-mcp"
+version = "0.1.0"
+description = "MCP server that lets an AI agent search and edit your Ocular Sounds / Telescope sound library"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Loganz97" }]
+keywords = ["mcp", "sound-design", "ucs", "sound-effects", "telescope"]
+dependencies = [
+  "mcp>=2.3,<3",
+  "numpy>=2.0",
+  "pedalboard>=0.9.20",
+]
+
+[project.urls]
+Homepage = "https://github.com/Loganz97/telescope-mcp"
+Issues = "https://github.com/Loganz97/telescope-mcp/issues"
+
+[project.scripts]
+telescope-mcp = "telescope_mcp.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE"]
+
+[tool.uv]
+# Give new releases two weeks to prove themselves before they enter the lockfile.
+exclude-newer = "14 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
