@@ -1,56 +1,44 @@
 # telescope-mcp
 
-An MCP server that lets an AI agent search and edit the sounds you manage with
+Let ChatGPT, Claude, Gemini or Grok search and edit the sounds you manage with
 [Telescope](https://ocularsounds.com/), the sample manager from Ocular Sounds. Ask for "a deep
-boom with a long tail" or "eight footsteps in heels that don't sound copied," and the agent finds
-the files, plays you the candidates and saves edited copies.
+boom with a long tail" or "eight footsteps in heels that don't sound copied," and the assistant
+finds the files, plays you the candidates and saves edited copies.
 
 Everything runs on your computer. The server makes no network requests, and your original files
-are never changed. Search results and measurements do go to whichever AI app you connect it to.
+are never changed. Search results and measurements do go to whichever assistant you connect.
 
-## Set up
+## Quick start
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git.
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
+   [Git](https://git-scm.com/downloads).
+2. Install telescope-mcp:
 
-**Claude Code**
+   ```
+   uv tool install git+https://github.com/Loganz97/telescope-mcp
+   ```
 
-```
-claude mcp add telescope --scope user -- uvx --from git+https://github.com/Loganz97/telescope-mcp telescope-mcp
-```
+3. Connect your assistant with its command:
 
-**Claude Desktop and other MCP apps**
+   | Assistant | Command |
+   | --- | --- |
+   | [ChatGPT and Codex](docs/chatgpt.md) | `codex mcp add telescope -- telescope-mcp` |
+   | [Claude](docs/claude.md) | `claude mcp add telescope --scope user -- telescope-mcp` |
+   | [Google Gemini](docs/gemini.md) | `agy mcp add telescope telescope-mcp` |
+   | [Grok](docs/grok.md) | `grok mcp add telescope -- telescope-mcp` |
 
-```json
-{
-  "mcpServers": {
-    "telescope": {
-      "command": "uvx",
-      "args": ["--from", "git+https://github.com/Loganz97/telescope-mcp", "telescope-mcp"]
-    }
-  }
-}
-```
+4. Start a new chat and say: "Index my Telescope library."
 
-Then ask the agent to index your library. It picks up the folders you've set in Telescope. If you
-haven't added any there, tell it where your sounds are.
+If your terminal says `telescope-mcp` isn't found, run `uv tool update-shell` and open a new
+terminal.
 
-## Tools
+## Documentation
 
-| Tool | What it does |
-| --- | --- |
-| `index_library` | Adds a folder, or rescans for new, changed and missing files |
-| `library_overview` | Lists libraries, folders, UCS categories, Telescope collections and libraries still zipped |
-| `search_sounds` | Searches titles, keywords, descriptions, categories and folders, with filters for length |
-| `get_sound` | Shows one sound's metadata, format and path |
-| `analyze_sound` | Measures loudness, brightness, frequency balance and stereo width, and finds separate hits |
-| `edit_sound` | Applies trim, fade in, fade out, reverse, normalize, speed and distance, in any order |
-| `make_variations` | Makes up to 20 slightly different copies of a sound |
-| `play_sound` | Plays a sound, or shows the file so you can drag it into your editor |
-
-Edited sounds are 24-bit WAV files at the original sample rate. They keep the original's UCS
-metadata, so they stay searchable. They're saved to the "Save As" folder chosen in Telescope's
-settings, or to `Music/Telescope MCP Exports` if there isn't one. The agent can also save straight
-to a project folder.
+- **[User guide](docs/user-guide.md):** what to ask for, what each edit does, and fixes for common
+  problems.
+- **[Agent guide](docs/agent-guide.md):** how an AI agent should use the tools.
+- **[Command line](docs/command-line.md):** every tool from a terminal or a script, without MCP.
+- **[AGENTS.md](AGENTS.md):** for people and coding agents changing this project.
 
 ## How it relates to Telescope
 
@@ -64,45 +52,15 @@ searching and editing.
   processing is our own.
 - **Not included:** Variation's Melodic mode and Humanize option, and the metadata editor.
 
-Edits made here don't appear in Telescope by themselves. Add the export folder to Telescope as a
-library to see them.
-
-## Terminal commands
-
-```
-telescope-mcp index "D:\Sounds"     add a folder
-telescope-mcp index                 rescan
-telescope-mcp search deep boom      search
-telescope-mcp status                show what's indexed
-```
-
-## Settings
-
-| Environment variable | Purpose | Default |
-| --- | --- | --- |
-| `TELESCOPE_MCP_EXPORT_DIR` | Where edited sounds go | See above |
-| `TELESCOPE_MCP_HOME` | Where the index is kept | `~/.telescope-mcp` |
-
-## Limits
-
-- Edits handle up to 15 minutes of audio at a time, and variations up to 60 seconds.
-- Metadata is read from WAV files. Other formats (AIFF, FLAC, MP3 and OGG) are indexed by file
-  name and folder.
-
-## Development
-
-```
-uv sync
-uv run pytest
-uv run ruff check .
-```
-
-The tests generate their own audio. Please don't add sounds from a commercial library to this
-repository.
-
 ## License
 
-[GPL-3.0](LICENSE). The audio processing uses [pedalboard](https://github.com/spotify/pedalboard),
-which is GPL-3.0 and builds on JUCE and Rubber Band. This repository contains no Telescope code and
-no Ocular Sounds audio. Your sounds remain under the license you bought them with, and Telescope
-and Ocular Sounds are names of their owner.
+[MIT](LICENSE). You can use, change and sell this code, including inside closed-source software,
+as long as you keep the license notice with it.
+
+The packages it installs have their own licenses, all of which allow commercial use. One to know
+about is libsndfile, which soundfile uses to read and write audio files. It's under the LGPL, so
+if you ship it with your own app, its license asks you to let people replace that library. The
+signal processing in `dsp.py` needs only NumPy and SciPy.
+
+This repository contains no Telescope code and no Ocular Sounds audio. Your sounds remain under
+the license you bought them with. Telescope and Ocular Sounds are names of their owner.

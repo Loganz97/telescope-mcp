@@ -151,14 +151,10 @@ def _read_wav(path: Path) -> SoundInfo:
 
 
 def _read_other(path: Path) -> SoundInfo:
-    from pedalboard.io import AudioFile
+    import soundfile
 
-    with AudioFile(str(path)) as file:
-        return SoundInfo(
-            duration=file.frames / file.samplerate,
-            sample_rate=int(file.samplerate),
-            channels=file.num_channels,
-        )
+    info = soundfile.info(path)
+    return SoundInfo(duration=info.duration, sample_rate=info.samplerate, channels=info.channels)
 
 
 def read_info(path: Path) -> SoundInfo:

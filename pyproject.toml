@@ -4,14 +4,15 @@ version = "0.1.0"
 description = "MCP server that lets an AI agent search and edit your Ocular Sounds / Telescope sound library"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "GPL-3.0-only"
+license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Loganz97" }]
 keywords = ["mcp", "sound-design", "ucs", "sound-effects", "telescope"]
 dependencies = [
   "mcp>=2.3,<3",
   "numpy>=2.0",
-  "pedalboard>=0.9.20",
+  "scipy>=1.14",
+  "soundfile>=0.13",
 ]
 
 [project.urls]

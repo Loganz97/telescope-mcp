@@ -1,8 +1,7 @@
 """Editing and analysis. Source files are only ever opened for reading.
 
 The tools mirror the ones in Telescope's edit bar. Telescope can't be driven from outside its own
-window, so these are separate implementations. Reverb and time stretching come from pedalboard,
-which wraps the JUCE reverb and the Rubber Band stretcher.
+window, so these are separate implementations. The signal processing itself is in dsp.py.
 """
 
 from __future__ import annotations
@@ -14,20 +13,10 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import numpy as np
-from pedalboard import (
-    HighpassFilter,
-    HighShelfFilter,
-    LowpassFilter,
-    LowShelfFilter,
-    PeakFilter,
-    Pedalboard,
-    Reverb,
-    time_stretch,
-)
-from pedalboard.io import AudioFile
+import soundfile
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import TelescopeError, config, library
+from . import TelescopeError, config, dsp, library
 from .metadata import copy_metadata
 
 MAX_EDIT_SECONDS = 900
@@ -114,9 +103,20 @@ def _db(value: float) -> float:
     return round(max(SILENCE_DB, 20 * float(np.log10(max(value, 1e-6)))), 1)
 
 
+def _open(path: Path) -> soundfile.SoundFile:
+    try:
+        return soundfile.SoundFile(path)
+    except soundfile.LibsndfileError as error:
+        raise TelescopeError(f"{path} can't be read as audio: {error.error_string}") from error
+
+
+def _read(file: soundfile.SoundFile, frames: int) -> np.ndarray:
+    return np.ascontiguousarray(file.read(frames, dtype="float32", always_2d=True).T)
+
+
 def _load(path: Path, start: float, end: float | None, limit: float) -> tuple[np.ndarray, int]:
-    with AudioFile(str(path)) as file:
-        rate = int(file.samplerate)
+    with _open(path) as file:
+        rate = file.samplerate
         length = file.frames / rate
         end = length if end is None else min(end, length)
         if start >= end:
@@ -130,7 +130,7 @@ def _load(path: Path, start: float, end: float | None, limit: float) -> tuple[np
             )
         first = round(start * rate)
         file.seek(first)
-        audio = file.read(max(1, round(end * rate) - first))
+        audio = _read(file, max(1, round(end * rate) - first))
     # Cutting mid-wave clicks, so soften the edges that aren't the file's own.
     guard = min(round(CLICK_GUARD_SECONDS * rate), audio.shape[1] // 2)
     if guard and start > 0:
@@ -168,8 +168,7 @@ def _save(audio: np.ndarray, rate: int, source: Path, folder: Path, name: str) -
         audio = audio * (10 ** (-0.1 / 20) / peak)
     part = folder / f".{uuid.uuid4().hex}.wav"
     try:
-        with AudioFile(str(part), "w", rate, audio.shape[0], bit_depth=24) as file:
-            file.write(audio.astype(np.float32, copy=False))
+        soundfile.write(part, audio.T, rate, subtype="PCM_24", format="WAV")
         copy_metadata(source, part)
         number = 1
         while True:
@@ -180,6 +179,8 @@ def _save(audio: np.ndarray, rate: int, source: Path, folder: Path, name: str) -
             except FileExistsError:
                 number += 1
         os.replace(part, target)
+    except soundfile.LibsndfileError as error:
+        raise TelescopeError(f"Couldn't write to {folder}: {error.error_string}") from error
     except OSError as error:
         raise TelescopeError(f"Couldn't write to {folder}: {error.strerror or error}") from error
     finally:
@@ -214,15 +215,6 @@ def _fade(length: int) -> np.ndarray:
     return np.sin(np.linspace(0, np.pi / 2, length, dtype=np.float32))
 
 
-def _resample(audio: np.ndarray, factor: float) -> np.ndarray:
-    """Play faster (factor > 1) or slower by band-limited resampling."""
-    from pedalboard.io import StreamResampler
-
-    base = 48000.0
-    resampler = StreamResampler(base * factor, base, audio.shape[0])
-    return np.concatenate([resampler.process(audio), resampler.process(None)], axis=1)
-
-
 def _as_stereo(audio: np.ndarray) -> np.ndarray:
     return np.repeat(audio, 2, axis=0) if audio.shape[0] == 1 else audio.copy()
 
@@ -243,19 +235,18 @@ def _distance(audio: np.ndarray, rate: int, step: Distance) -> np.ndarray:
     if d:
         # Air absorbs highs, close-up bass thins out, and the stereo image narrows with distance.
         cutoff = min(20000 * (2500 / 20000) ** d, rate * 0.45)
-        audio = Pedalboard([LowpassFilter(cutoff), HighpassFilter(20 + 100 * d)])(audio, rate)
+        audio = dsp.apply_filters(
+            audio, dsp.tone("lowpass", cutoff, rate), dsp.tone("highpass", 20 + 100 * d, rate)
+        )
         middle = audio.mean(axis=0, keepdims=True)
         audio = middle + (audio - middle) * (1 - 0.8 * d)
     audio = _pan(audio, step.pan)
     direct = 10 ** (-24 * d / 20)
     if not step.reverb:
         return audio * direct
-    tail = np.zeros((2, round((0.5 + 3.5 * step.room_size) * rate)), dtype=np.float32)
-    padded = np.concatenate([audio, tail], axis=1)
-    room = Reverb(room_size=step.room_size, damping=0.5, wet_level=1 / 3, dry_level=0, width=1)
     # The room fades more slowly than the direct sound, which is what makes it seem far away.
-    wet = room(padded, rate) * (0.15 + 0.35 * d) * 10 ** (-10 * d / 20)
-    mixed = padded * direct + wet
+    mixed = dsp.add_room(audio, rate, step.room_size) * (0.15 + 0.35 * d) * 10 ** (-10 * d / 20)
+    mixed[:, : audio.shape[1]] += audio * direct
     loud = np.flatnonzero(np.max(np.abs(mixed), axis=0) > 10 ** (-80 / 20))
     end = max(audio.shape[1], int(loud[-1]) + 1 if loud.size else 0)
     mixed = mixed[:, :end]
@@ -290,7 +281,7 @@ def _apply(audio: np.ndarray, rate: int, step: Step) -> np.ndarray:
             raise TelescopeError("There's only silence in the region to normalize.")
         audio[:, region] *= 10 ** (step.peak_db / 20) / peak
     elif isinstance(step, Speed):
-        audio = _resample(audio, 2 ** (step.semitones / 12))
+        audio = dsp.resample(audio, 2 ** (step.semitones / 12))
     elif isinstance(step, Distance):
         audio = _distance(audio, rate, step)
     return audio
@@ -373,15 +364,14 @@ def make_variations(
         position = random.uniform(-1, 1) * max_pan
         speed = 1 + random.uniform(-1, 1) * max_stretch
         low, mid, high = random.uniform(-1, 1, 3) * max_eq
-        out = time_stretch(
-            audio,
-            rate,
-            stretch_factor=speed,
-            pitch_shift_in_semitones=pitch,
-            preserve_formants=preserve_formants,
+        out = dsp.shift(audio, rate, pitch, 1 / speed, preserve_formants)
+        out = dsp.apply_filters(
+            out,
+            dsp.tone("low_shelf", 200, rate, low),
+            dsp.tone("peak", 1200, rate, mid),
+            dsp.tone("high_shelf", 5000, rate, high),
         )
-        eq = [LowShelfFilter(200, low), PeakFilter(1200, mid), HighShelfFilter(5000, high)]
-        out = _pan(Pedalboard(eq)(out, rate), position)
+        out = _pan(out, position)
         points = np.linspace(0, out.shape[1], 6)
         curve = np.interp(
             np.arange(out.shape[1]), points, random.uniform(-1, 1, points.size) * max_envelope
@@ -413,8 +403,8 @@ BANDS = {"low": (20, 250), "mid": (250, 2000), "high": (2000, 8000), "air": (800
 
 def analyze(sound: int | str, start: float = 0, end: float | None = None) -> dict[str, Any]:
     source = library.resolve(sound)
-    with AudioFile(str(source)) as file:
-        rate = int(file.samplerate)
+    with _open(source) as file:
+        rate = file.samplerate
         length = file.frames / rate
         end = length if end is None else min(end, length)
         if start >= end:
@@ -429,7 +419,7 @@ def analyze(sound: int | str, start: float = 0, end: float | None = None) -> dic
         peak = energy = side = 0.0
         count = 0
         while left > 0:
-            block = file.read(min(left, hop * 1000))
+            block = _read(file, min(left, hop * 1000))
             if not block.shape[1]:
                 break
             left -= block.shape[1]

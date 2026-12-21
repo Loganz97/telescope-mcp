@@ -5,7 +5,7 @@ import pytest
 from conftest import RATE, read_wav, tone, write_wav
 from pydantic import TypeAdapter, ValidationError
 
-from telescope_mcp import TelescopeError, audio, library
+from telescope_mcp import TelescopeError, audio, dsp, library
 from telescope_mcp.metadata import read_info
 
 OPERATIONS = TypeAdapter(list[audio.Operation])
@@ -164,3 +164,41 @@ def test_output_name_cannot_leave_the_folder(add, tmp_path):
 def test_unknown_options_are_rejected():
     with pytest.raises(ValidationError):
         OPERATIONS.validate_python([{"type": "reverse", "beginning": 1}])
+
+
+@pytest.mark.parametrize(
+    "semitones, length", [(0, 1.06), (2, 1.0), (-4, 1.15), (0, 0.8), (4, 1.15)]
+)
+def test_stretching_leaves_a_hit_intact(semitones, length):
+    random = np.random.default_rng(3)
+    decay = np.exp(-np.arange(RATE) / (0.05 * RATE))
+    hit = (random.standard_normal((2, RATE)) * decay * 0.2).astype(np.float32)
+    source = np.concatenate([np.zeros((2, RATE // 4), np.float32), hit], axis=1)
+    out = dsp.shift(source, RATE, semitones, length)
+    assert out.shape[1] == round(source.shape[1] * length)
+    tuned = dsp.resample(source, 2 ** (semitones / 12))
+    assert np.abs(out).max() == pytest.approx(np.abs(tuned).max(), rel=0.02)
+    assert np.sum(out**2) == pytest.approx(np.sum(tuned**2), rel=0.1)
+
+
+def test_stretching_keeps_a_steady_tone_steady():
+    out = dsp.shift(tone(2), RATE, 0, 1.1)
+    blocks = np.sqrt(np.mean(out[0, : RATE * 2].reshape(-1, 960) ** 2, axis=1))
+    assert blocks[2:-2] == pytest.approx(0.25 / np.sqrt(2), rel=0.03)
+
+
+def test_filters_have_the_requested_gain():
+    for kind, frequency, probe in (
+        ("low_shelf", 200, 30), ("high_shelf", 5000, 15000), ("peak", 1200, 1200),
+    ):  # fmt: skip
+        source = tone(1, probe)
+        out = dsp.apply_filters(source, dsp.tone(kind, frequency, RATE, 6))
+        gain = np.std(out[:, RATE // 2 :]) / np.std(source[:, RATE // 2 :])
+        assert 20 * np.log10(gain) == pytest.approx(6, abs=0.3)
+
+
+def test_formants_option_keeps_pitch_and_length():
+    source = tone(1)
+    out = dsp.shift(source, RATE, 3, 1.0, formants=True)
+    assert out.shape == source.shape
+    assert pitch_of(out) == pytest.approx(440 * 2 ** (3 / 12), rel=0.01)

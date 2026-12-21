@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from pedalboard.io import AudioFile
+import soundfile
 
 RATE = 48000
 
@@ -17,8 +17,7 @@ def write_wav(path: Path, audio=None, **tags):
     """Write a synthetic WAV with an iXML block laid out the way Soundminer embeds it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     audio = tone() if audio is None else audio
-    with AudioFile(str(path), "w", RATE, audio.shape[0], bit_depth=24) as file:
-        file.write(audio)
+    soundfile.write(path, audio.T, RATE, subtype="PCM_24")
     if tags:
         body = "".join(f"<{key.upper()}>{value}</{key.upper()}>" for key, value in tags.items())
         raw = f"<BWFXML><USER>{body}</USER></BWFXML>".encode()
@@ -32,8 +31,8 @@ def write_wav(path: Path, audio=None, **tags):
 
 
 def read_wav(path):
-    with AudioFile(str(path)) as file:
-        return file.read(file.frames), int(file.samplerate)
+    audio, rate = soundfile.read(path, dtype="float32", always_2d=True)
+    return audio.T, rate
 
 
 @pytest.fixture(autouse=True)
