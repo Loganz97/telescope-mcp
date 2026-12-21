@@ -1,11 +1,13 @@
+import struct
 from pathlib import Path
 
 import numpy as np
 import pytest
+import soundfile
 from conftest import RATE, read_wav, tone, write_wav
 from pydantic import TypeAdapter, ValidationError
 
-from telescope_mcp import TelescopeError, audio, dsp, library
+from telescope_mcp import TelescopeError, audio, dsp, library, metadata
 from telescope_mcp.metadata import read_info
 
 OPERATIONS = TypeAdapter(list[audio.Operation])
@@ -202,3 +204,29 @@ def test_formants_option_keeps_pitch_and_length():
     out = dsp.shift(source, RATE, 3, 1.0, formants=True)
     assert out.shape == source.shape
     assert pitch_of(out) == pytest.approx(440 * 2 ** (3 / 12), rel=0.01)
+
+
+def test_edits_drop_the_original_recording_time(sounds, tmp_path):
+    source, target = tmp_path / "field.wav", tmp_path / "edit.wav"
+    ixml = (
+        b"<BWFXML><BEXT><BWF_TIME_REFERENCE_LOW>-827216896</BWF_TIME_REFERENCE_LOW></BEXT><SPEED>"
+        b"<TIMESTAMP_SAMPLES_SINCE_MIDNIGHT_LO>99</TIMESTAMP_SAMPLES_SINCE_MIDNIGHT_LO></SPEED>"
+        b"<USER><DESCRIPTION>City</DESCRIPTION></USER></BWFXML>"
+    )
+    bext = b"City".ljust(338, b"\0") + struct.pack("<Q", 3467750400) + b"\1\0" + bytes(254)
+    for path in (source, target):
+        soundfile.write(path, np.zeros(480), RATE)
+    with open(source, "r+b") as file:
+        file.seek(0, 2)
+        file.writelines(
+            struct.pack("<4sI", name, len(raw)) + raw + b"\0" * (len(raw) & 1)
+            for name, raw in ((b"bext", bext), (b"iXML", ixml))
+        )
+        size = file.tell() - 8
+        file.seek(4)
+        file.write(struct.pack("<I", size))
+    metadata.copy_metadata(source, target)
+    copied = dict(metadata.read_chunks(target, (b"bext", b"iXML")))
+    assert copied[b"bext"] == bext[:338] + bytes(8) + bext[346:]
+    assert b"-827216896" not in copied[b"iXML"] and b">99<" not in copied[b"iXML"]
+    assert b"<DESCRIPTION>City</DESCRIPTION>" in copied[b"iXML"]

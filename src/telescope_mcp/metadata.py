@@ -165,12 +165,36 @@ def read_info(path: Path) -> SoundInfo:
     return info
 
 
+_IXML_TIME = re.compile(
+    rb"<((?:BWF_TIME_REFERENCE|TIMESTAMP_SAMPLES_SINCE_MIDNIGHT)_(?:HIGH|LOW|HI|LO))>[^<]*</\1>"
+)
+
+
+def _clear_recording_time(name: bytes, raw: bytes) -> bytes:
+    """Set the original recording's clock time to zero.
+
+    It counts samples from midnight, so it's wrong for a file that was trimmed or resampled, and
+    some editors use it to place a clip on the timeline.
+    """
+    if name == b"bext" and len(raw) >= 346:
+        return raw[:338] + bytes(8) + raw[346:]
+    if name == b"iXML":
+        return _IXML_TIME.sub(rb"<\1>0</\1>", raw)
+    return raw
+
+
 def copy_metadata(source: Path, target: Path) -> None:
-    """Append the source's descriptive chunks to a freshly written WAV, so it stays searchable."""
+    """Append the source's descriptive chunks to a freshly written WAV, so it stays searchable.
+
+    The recording time is cleared, because the new file is a different piece of audio.
+    """
     if source.suffix.lower() not in (".wav", ".wave"):
         return
     try:
-        chunks = read_chunks(source, COPYABLE_CHUNKS)
+        chunks = [
+            (name, _clear_recording_time(name, raw))
+            for name, raw in read_chunks(source, COPYABLE_CHUNKS)
+        ]
     except (OSError, ValueError):
         return
     with open(target, "r+b") as file:
