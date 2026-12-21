@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from . import TelescopeError, audio, config, library
+from . import TelescopeError, audio, config, library, tools_delivery  # noqa: F401
 from .app import CREATE, READ, OutputFolder, OutputName, Sound, mcp, tool
 
 __all__ = ["mcp"]
@@ -99,6 +99,8 @@ def analyze_sound(
     end: Annotated[float | None, Field(ge=0)] = None,
 ) -> dict[str, Any]:
     """Measure a sound: loudness, brightness, frequency balance, stereo width and level over time.
+
+    loudness_lufs is the integrated loudness (ITU-R BS.1770-4), or null for silence.
 
     Events lists the separate hits or passages with start and end times in seconds. Use those
     times to trim one hit out of a longer recording.

@@ -6,6 +6,7 @@ project on top of NumPy and SciPy, so it can be reused under the MIT license.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from fractions import Fraction
 from typing import Literal
 
@@ -113,6 +114,53 @@ def resample(audio: np.ndarray, factor: float) -> np.ndarray:
     return signal.resample_poly(
         audio, ratio.denominator, ratio.numerator, axis=1, window=("kaiser", 8.6)
     ).astype(np.float32)
+
+
+def rate_filter(up: int, down: int) -> np.ndarray:
+    """The low-pass for converting a sample rate by up/down, much sharper than resample()'s.
+
+    It's flat up to 90.7% of the lower rate's Nyquist frequency (20 kHz at 44.1 kHz). It's at
+    least 90 dB down from 109.3% of that frequency up, so whatever does fold back or image lands
+    above the flat range: above 20 kHz at 44.1 kHz and higher rates.
+    """
+    widest = max(up, down)
+    taps, beta = signal.kaiserord(100, 2 * 0.093 / widest)
+    return signal.firwin(taps | 1, 1 / widest, window=("kaiser", beta))
+
+
+def convert_rate(blocks: Iterable[np.ndarray], rate: int, new_rate: int) -> Iterator[np.ndarray]:
+    """Change the sample rate of a sound that arrives in blocks, holding about a second of it.
+
+    The joined output is the same as converting the whole sound at once.
+    """
+    if rate == new_rate:
+        yield from blocks
+        return
+    ratio = Fraction(new_rate, rate)
+    up, down = ratio.numerator, ratio.denominator
+    taps = rate_filter(up, down)
+    # Each piece is filtered with this much of its neighbors, a whole number of output periods.
+    context = ((len(taps) // 2) // up // down + 1) * down
+    step = (rate // down + 1) * down
+    held: np.ndarray | None = None
+    before = 0  # samples at the start of `held` that have already been output
+
+    def piece(length: int | None) -> np.ndarray:
+        end = held.shape[1] if length is None else before + length + context
+        out = signal.resample_poly(held[:, :end], up, down, axis=1, window=taps)
+        start = before * up // down
+        stop = None if length is None else start + length * up // down
+        return out[:, start:stop].astype(np.float32)
+
+    for block in blocks:
+        held = block if held is None else np.concatenate([held, block], axis=1)
+        while held.shape[1] - before >= step + context:
+            yield piece(step)
+            keep = before + step - context
+            before = context if keep >= 0 else before + step
+            held = held[:, max(0, keep) :]
+    if held is not None and held.shape[1] > before:
+        yield piece(None)
 
 
 def _fft_size(rate: int, seconds: float) -> int:
