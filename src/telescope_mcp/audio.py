@@ -16,7 +16,7 @@ import numpy as np
 import soundfile
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import TelescopeError, config, dsp, library
+from . import TelescopeError, config, dsp, library, loudness
 from .metadata import copy_metadata
 
 MAX_EDIT_SECONDS = 900
@@ -160,6 +160,21 @@ def resolve_output_folder(output_folder: str | None) -> Path:
     return folder.resolve()
 
 
+def publish(part: Path, folder: Path, name: str, suffix: str = ".wav") -> Path:
+    """Move a finished temporary file to a free name in its folder, and record it as ours."""
+    number = 1
+    while True:
+        target = folder / (f"{name}{suffix}" if number == 1 else f"{name} ({number}){suffix}")
+        try:
+            os.close(os.open(target, os.O_CREAT | os.O_EXCL))  # claim the name
+            break
+        except FileExistsError:
+            number += 1
+    os.replace(part, target)
+    library.record_export(target)
+    return target
+
+
 def save(audio: np.ndarray, rate: int, source: Path, folder: Path, name: str) -> dict[str, Any]:
     """Write a new 24-bit WAV. An existing file is never replaced."""
     peak = _peak(audio)
@@ -170,22 +185,13 @@ def save(audio: np.ndarray, rate: int, source: Path, folder: Path, name: str) ->
     try:
         soundfile.write(part, audio.T, rate, subtype="PCM_24", format="WAV")
         copy_metadata(source, part)
-        number = 1
-        while True:
-            target = folder / (f"{name}.wav" if number == 1 else f"{name} ({number}).wav")
-            try:
-                os.close(os.open(target, os.O_CREAT | os.O_EXCL))  # claim the name
-                break
-            except FileExistsError:
-                number += 1
-        os.replace(part, target)
+        target = publish(part, folder, name)
     except soundfile.LibsndfileError as error:
         raise TelescopeError(f"Couldn't write to {folder}: {error.error_string}") from error
     except OSError as error:
         raise TelescopeError(f"Couldn't write to {folder}: {error.strerror or error}") from error
     finally:
         part.unlink(missing_ok=True)
-    library.record_export(target)
     result = {
         "path": str(target),
         "seconds": round(audio.shape[1] / rate, 3),
@@ -418,12 +424,14 @@ def analyze(sound: int | str, start: float = 0, end: float | None = None) -> dic
         spectrum = np.zeros(size // 2 + 1)
         peak = energy = side = 0.0
         count = 0
+        meter = loudness.Meter(rate, file.channels)
         while left > 0:
             block = read_frames(file, min(left, hop * 1000))
             if not block.shape[1]:
                 break
             left -= block.shape[1]
             count += block.shape[1]
+            meter.add(block)
             peak = max(peak, _peak(block))
             power = np.mean(block**2, axis=0)
             energy += float(power.sum())
@@ -442,6 +450,7 @@ def analyze(sound: int | str, start: float = 0, end: float | None = None) -> dic
         for name, (a, b) in BANDS.items()
     }
     events = _events(envelope, start)
+    lufs = meter.lufs()
     buckets = np.array_split(envelope, min(40, envelope.size))
     return {
         "source": str(source),
@@ -449,6 +458,7 @@ def analyze(sound: int | str, start: float = 0, end: float | None = None) -> dic
         "analyzed_region": [round(start, 3), round(end, 3)],
         "peak_db": to_db(peak),
         "average_db": to_db((energy / max(1, count)) ** 0.5),
+        "loudness_lufs": None if lufs is None else round(lufs, 1),
         "loudest_at": round(start + float(np.argmax(envelope)) / 100, 2),
         "stereo_width": round(side / energy, 2) if energy else 0.0,
         "band_share_percent": bands,

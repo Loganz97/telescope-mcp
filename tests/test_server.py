@@ -26,7 +26,7 @@ def test_find_then_edit_over_mcp(sounds):
     )
     assert {tool.name for tool in tools} == {
         "library_overview", "index_library", "search_sounds", "get_sound", "analyze_sound",
-        "edit_sound", "make_variations", "play_sound",
+        "edit_sound", "make_variations", "play_sound", "export_sounds",
         "find_similar_sounds", "show_shortlist", "edit_shortlist",
     }  # fmt: skip
     assert all(tool.description for tool in tools)
