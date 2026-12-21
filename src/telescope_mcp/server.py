@@ -8,11 +8,19 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from . import TelescopeError, audio, config, library, tools_delivery, tools_discovery
+from . import (
+    TelescopeError,
+    audio,
+    config,
+    library,
+    tools_compose,
+    tools_delivery,
+    tools_discovery,
+)
 from .app import CREATE, READ, OutputFolder, OutputName, Sound, mcp, tool
 
 # The tools_ modules register their tools when they're imported.
-__all__ = ["mcp", "tools_delivery", "tools_discovery"]
+__all__ = ["mcp", "tools_compose", "tools_delivery", "tools_discovery"]
 
 
 @tool(READ)

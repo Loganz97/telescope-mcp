@@ -169,16 +169,7 @@ def _edited(job: Job, operations: list[audio.Operation]) -> tuple[Iterator[np.nd
                     yield block
 
         return read(), job.channels
-    steps = list(operations)
-    start, end = 0.0, None
-    if isinstance(steps[0], audio.Trim):
-        first = steps.pop(0)
-        start, end = first.start, first.end
-    data, rate = audio.load(job.source, start, end, audio.MAX_EDIT_SECONDS)
-    for step in steps:
-        data = audio.apply_step(data, rate, step)
-        if data.shape[1] > audio.MAX_EDIT_SECONDS * rate:
-            raise TelescopeError(f"The result would be longer than {audio.MAX_EDIT_SECONDS} s.")
+    data, _ = audio.load_edited(job.source, operations)
     blocks = (data[:, i : i + BLOCK] for i in range(0, data.shape[1], BLOCK))
     return blocks, data.shape[0]
 

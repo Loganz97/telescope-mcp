@@ -317,6 +317,10 @@ def _weights(steer: list[str]) -> dict[str, tuple[float, list[int]]]:
         drop |= {COLUMN["length"], COLUMN["decay"]}
     if {"punchier", "softer"} & set(steer):
         drop.add(COLUMN["punch"])
+    if steer:
+        # With one property let go, a long sequence could match a single hit. Hold on to these.
+        groups["length"] = (3.0, groups["length"][1])
+        groups["events"] = (1.5, groups["events"][1])
     return {
         name: (weight, kept)
         for name, (weight, columns) in groups.items()

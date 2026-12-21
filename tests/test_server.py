@@ -28,6 +28,7 @@ def test_find_then_edit_over_mcp(sounds):
         "library_overview", "index_library", "search_sounds", "get_sound", "analyze_sound",
         "edit_sound", "make_variations", "play_sound", "export_sounds",
         "find_similar_sounds", "show_shortlist", "edit_shortlist",
+        "layer_sounds", "build_sequence", "fit_to_length",
     }  # fmt: skip
     assert all(tool.description for tool in tools)
     assert missing.is_error and "no sound with id 999" in missing.content[0].text
