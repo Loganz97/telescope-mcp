@@ -99,23 +99,23 @@ def _peak(audio: np.ndarray) -> float:
     return max(float(audio.max(initial=0)), -float(audio.min(initial=0)))
 
 
-def _db(value: float) -> float:
+def to_db(value: float) -> float:
     return round(max(SILENCE_DB, 20 * float(np.log10(max(value, 1e-6)))), 1)
 
 
-def _open(path: Path) -> soundfile.SoundFile:
+def open_audio(path: Path) -> soundfile.SoundFile:
     try:
         return soundfile.SoundFile(path)
     except soundfile.LibsndfileError as error:
         raise TelescopeError(f"{path} can't be read as audio: {error.error_string}") from error
 
 
-def _read(file: soundfile.SoundFile, frames: int) -> np.ndarray:
+def read_frames(file: soundfile.SoundFile, frames: int) -> np.ndarray:
     return np.ascontiguousarray(file.read(frames, dtype="float32", always_2d=True).T)
 
 
-def _load(path: Path, start: float, end: float | None, limit: float) -> tuple[np.ndarray, int]:
-    with _open(path) as file:
+def load(path: Path, start: float, end: float | None, limit: float) -> tuple[np.ndarray, int]:
+    with open_audio(path) as file:
         rate = file.samplerate
         length = file.frames / rate
         end = length if end is None else min(end, length)
@@ -130,7 +130,7 @@ def _load(path: Path, start: float, end: float | None, limit: float) -> tuple[np
             )
         first = round(start * rate)
         file.seek(first)
-        audio = _read(file, max(1, round(end * rate) - first))
+        audio = read_frames(file, max(1, round(end * rate) - first))
     # Cutting mid-wave clicks, so soften the edges that aren't the file's own.
     guard = min(round(CLICK_GUARD_SECONDS * rate), audio.shape[1] // 2)
     if guard and start > 0:
@@ -140,7 +140,7 @@ def _load(path: Path, start: float, end: float | None, limit: float) -> tuple[np
     return audio, rate
 
 
-def _clean_name(name: str) -> str:
+def clean_name(name: str) -> str:
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
     if name.lower().endswith((".wav", ".wave")):
         name = name.rsplit(".", 1)[0].rstrip(" .")
@@ -149,7 +149,7 @@ def _clean_name(name: str) -> str:
     return name[:180]
 
 
-def _output_folder(output_folder: str | None) -> Path:
+def resolve_output_folder(output_folder: str | None) -> Path:
     if output_folder is None:
         folder = config.export_dir()
         folder.mkdir(parents=True, exist_ok=True)
@@ -160,7 +160,7 @@ def _output_folder(output_folder: str | None) -> Path:
     return folder.resolve()
 
 
-def _save(audio: np.ndarray, rate: int, source: Path, folder: Path, name: str) -> dict[str, Any]:
+def save(audio: np.ndarray, rate: int, source: Path, folder: Path, name: str) -> dict[str, Any]:
     """Write a new 24-bit WAV. An existing file is never replaced."""
     peak = _peak(audio)
     lowered = peak > 1
@@ -189,7 +189,7 @@ def _save(audio: np.ndarray, rate: int, source: Path, folder: Path, name: str) -
     result = {
         "path": str(target),
         "seconds": round(audio.shape[1] / rate, 3),
-        "peak_db": _db(_peak(audio)),
+        "peak_db": to_db(_peak(audio)),
     }
     if lowered:
         result["note"] = "The result was too loud for the file, so it was turned down to -0.1 dB."
@@ -255,7 +255,7 @@ def _distance(audio: np.ndarray, rate: int, step: Distance) -> np.ndarray:
     return mixed
 
 
-def _apply(audio: np.ndarray, rate: int, step: Step) -> np.ndarray:
+def apply_step(audio: np.ndarray, rate: int, step: Step) -> np.ndarray:
     if isinstance(step, (FadeIn, FadeOut)):
         length = min(audio.shape[1], max(1, round(step.seconds * rate)))
         if isinstance(step, FadeIn):
@@ -296,19 +296,19 @@ def edit(
     if not operations:
         raise TelescopeError("List at least one operation.")
     source = library.resolve(sound)
-    name = _clean_name(output_name or f"{source.stem}_edited")
-    folder = _output_folder(output_folder)
+    name = clean_name(output_name or f"{source.stem}_edited")
+    folder = resolve_output_folder(output_folder)
     steps = list(operations)
     start, end = 0.0, None
     if isinstance(steps[0], Trim):  # read only the part that's kept
         first = steps.pop(0)
         start, end = first.start, first.end
-    audio, rate = _load(source, start, end, MAX_EDIT_SECONDS)
+    audio, rate = load(source, start, end, MAX_EDIT_SECONDS)
     for step in steps:
-        audio = _apply(audio, rate, step)
+        audio = apply_step(audio, rate, step)
         if audio.shape[1] > MAX_EDIT_SECONDS * rate:
             raise TelescopeError(f"The result would be longer than {MAX_EDIT_SECONDS} s.")
-    return {"source": str(source), **_save(audio, rate, source, folder, name)}
+    return {"source": str(source), **save(audio, rate, source, folder, name)}
 
 
 # Variations
@@ -341,9 +341,9 @@ def make_variations(
     output_folder: str | None = None,
 ) -> dict[str, Any]:
     source = library.resolve(sound)
-    name = _clean_name(output_name or f"{source.stem}_variation")
-    folder = _output_folder(output_folder)
-    audio, rate = _load(source, start, end, MAX_VARIATION_SECONDS)
+    name = clean_name(output_name or f"{source.stem}_variation")
+    folder = resolve_output_folder(output_folder)
+    audio, rate = load(source, start, end, MAX_VARIATION_SECONDS)
     base = STRENGTHS[strength]
     max_pitch = base[0] if pitch_semitones is None else pitch_semitones
     max_volume = base[1] if volume_db is None else volume_db
@@ -384,7 +384,7 @@ def make_variations(
                 out[:, -guard:] *= np.linspace(1, 0, guard, dtype=np.float32)
             else:
                 out = np.pad(out, ((0, 0), (0, source_length - out.shape[1])))
-        saved = _save(out, rate, source, folder, f"{name} {number:02d}")
+        saved = save(out, rate, source, folder, f"{name} {number:02d}")
         saved["changes"] = {
             "pitch_semitones": round(pitch, 2),
             "volume_db": round(volume, 2),
@@ -403,7 +403,7 @@ BANDS = {"low": (20, 250), "mid": (250, 2000), "high": (2000, 8000), "air": (800
 
 def analyze(sound: int | str, start: float = 0, end: float | None = None) -> dict[str, Any]:
     source = library.resolve(sound)
-    with _open(source) as file:
+    with open_audio(source) as file:
         rate = file.samplerate
         length = file.frames / rate
         end = length if end is None else min(end, length)
@@ -419,7 +419,7 @@ def analyze(sound: int | str, start: float = 0, end: float | None = None) -> dic
         peak = energy = side = 0.0
         count = 0
         while left > 0:
-            block = _read(file, min(left, hop * 1000))
+            block = read_frames(file, min(left, hop * 1000))
             if not block.shape[1]:
                 break
             left -= block.shape[1]
@@ -447,15 +447,15 @@ def analyze(sound: int | str, start: float = 0, end: float | None = None) -> dic
         "source": str(source),
         "file_seconds": round(length, 3),
         "analyzed_region": [round(start, 3), round(end, 3)],
-        "peak_db": _db(peak),
-        "average_db": _db((energy / max(1, count)) ** 0.5),
+        "peak_db": to_db(peak),
+        "average_db": to_db((energy / max(1, count)) ** 0.5),
         "loudest_at": round(start + float(np.argmax(envelope)) / 100, 2),
         "stereo_width": round(side / energy, 2) if energy else 0.0,
         "band_share_percent": bands,
         "brightness_hz": round(float((frequencies * spectrum).sum() / total)),
         "events": events[:60],
         "event_count": len(events),
-        "level_over_time_db": [_db(float(bucket.max())) for bucket in buckets],
+        "level_over_time_db": [to_db(float(bucket.max())) for bucket in buckets],
     }
 
 
@@ -473,7 +473,7 @@ def _events(envelope: np.ndarray, offset: float) -> list[dict[str, float]]:
         {
             "start": round(offset + int(piece[0]) / 100, 2),
             "end": round(offset + (int(piece[-1]) + 1) / 100, 2),
-            "peak_level_db": _db(float(envelope[piece[0] : piece[-1] + 1].max())),
+            "peak_level_db": to_db(float(envelope[piece[0] : piece[-1] + 1].max())),
         }
         for piece in pieces
     ]

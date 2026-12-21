@@ -1,0 +1,62 @@
+"""The MCP server object, and what every tool module shares."""
+
+from __future__ import annotations
+
+import functools
+from collections.abc import Callable
+from typing import Annotated, Any
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+from pydantic import Field
+
+from . import TelescopeError, __version__
+
+INSTRUCTIONS = """\
+Finds and edits sounds in the user's Telescope / Ocular Sounds library on this computer.
+
+Usual order: search_sounds, then analyze_sound on the best few, then play_sound so the user can
+choose, then edit_sound or make_variations. If nothing is indexed yet, call index_library first.
+
+You can't hear audio. Judge a sound by its keywords, folder and length plus the numbers from
+analyze_sound, and let the user's ears decide between close candidates.
+
+Search with the words a sound designer would tag, such as "whoosh fast airy". If a search is thin,
+try synonyms or browse with library_overview. Sounds are named and tagged in English.
+
+Original files are never changed. Every edit is saved as a new WAV file whose path is returned.
+"""
+
+mcp = MCPServer("telescope", version=__version__, instructions=INSTRUCTIONS)
+
+READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+CREATE = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
+)
+Sound = Annotated[
+    int | str,
+    Field(description="A sound id from search_sounds, or the path of a file this server made."),
+]
+OutputName = Annotated[
+    str | None, Field(description="File name for the result, without .wav. Optional.")
+]
+OutputFolder = Annotated[
+    str | None,
+    Field(description="Full path of an existing folder, such as the user's project folder."),
+]
+
+
+def tool(annotations: ToolAnnotations) -> Callable:
+    def register(function: Callable) -> Callable:
+        @functools.wraps(function)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return function(*args, **kwargs)
+            except TelescopeError as error:
+                raise ToolError(str(error)) from error
+
+        mcp.tool(annotations=annotations)(wrapper)
+        return function
+
+    return register

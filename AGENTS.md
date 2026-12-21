@@ -16,7 +16,8 @@ uv run ruff format .
 
 | File | Job |
 | --- | --- |
-| `src/telescope_mcp/server.py` | MCP tools and their descriptions. Thin wrappers only. |
+| `src/telescope_mcp/app.py` | The MCP server object, agent instructions and shared tool types |
+| `src/telescope_mcp/server.py` | The core MCP tools and their descriptions. Thin wrappers only. |
 | `src/telescope_mcp/library.py` | The SQLite index, search, and which files may be opened |
 | `src/telescope_mcp/metadata.py` | Reads UCS metadata from WAV headers and copies it to edits |
 | `src/telescope_mcp/audio.py` | Edits, variations, analysis and saving |

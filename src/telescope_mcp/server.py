@@ -1,70 +1,20 @@
-"""The MCP tools. Each one is a thin wrapper, so the logic can be tested without a client."""
+"""The core MCP tools. Each one is a thin wrapper, so the logic can be tested without a client."""
 
 from __future__ import annotations
 
-import functools
 import subprocess
 import sys
-from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
-from mcp.server import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import TelescopeError, __version__, audio, config, library
+from . import TelescopeError, audio, config, library
+from .app import CREATE, READ, OutputFolder, OutputName, Sound, mcp, tool
 
-INSTRUCTIONS = """\
-Finds and edits sounds in the user's Telescope / Ocular Sounds library on this computer.
-
-Usual order: search_sounds, then analyze_sound on the best few, then play_sound so the user can
-choose, then edit_sound or make_variations. If nothing is indexed yet, call index_library first.
-
-You can't hear audio. Judge a sound by its keywords, folder and length plus the numbers from
-analyze_sound, and let the user's ears decide between close candidates.
-
-Search with the words a sound designer would tag, such as "whoosh fast airy". If a search is thin,
-try synonyms or browse with library_overview. Sounds are named and tagged in English.
-
-Original files are never changed. Every edit is saved as a new WAV file whose path is returned.
-"""
-
-mcp = MCPServer("telescope", version=__version__, instructions=INSTRUCTIONS)
-
-READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
-CREATE = ToolAnnotations(
-    read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
-)
-Sound = Annotated[
-    int | str,
-    Field(description="A sound id from search_sounds, or the path of a file this server made."),
-]
-OutputName = Annotated[
-    str | None, Field(description="File name for the result, without .wav. Optional.")
-]
-OutputFolder = Annotated[
-    str | None,
-    Field(description="Full path of an existing folder, such as the user's project folder."),
-]
+__all__ = ["mcp"]
 
 
-def _tool(annotations: ToolAnnotations) -> Callable:
-    def register(function: Callable) -> Callable:
-        @functools.wraps(function)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            try:
-                return function(*args, **kwargs)
-            except TelescopeError as error:
-                raise ToolError(str(error)) from error
-
-        mcp.tool(annotations=annotations)(wrapper)
-        return function
-
-    return register
-
-
-@_tool(READ)
+@tool(READ)
 def library_overview() -> dict[str, Any]:
     """Show what's indexed: libraries, their folders, UCS categories and Telescope collections.
 
@@ -73,7 +23,7 @@ def library_overview() -> dict[str, Any]:
     return library.status()
 
 
-@_tool(CREATE)
+@tool(CREATE)
 def index_library(
     add_folder: Annotated[
         str | None, Field(description="Full path of a folder of sounds to add.")
@@ -90,7 +40,7 @@ def index_library(
     return library.index_library(add_folder, remove_folder)
 
 
-@_tool(READ)
+@tool(READ)
 def search_sounds(
     query: Annotated[
         str, Field(description="Words describing the sound. Leave empty to browse by filter.")
@@ -136,13 +86,13 @@ def search_sounds(
     )
 
 
-@_tool(READ)
+@tool(READ)
 def get_sound(sound_id: int) -> dict[str, Any]:
     """Get one sound's full metadata, audio format and file path."""
     return library.get_sound(sound_id)
 
 
-@_tool(READ)
+@tool(READ)
 def analyze_sound(
     sound: Sound,
     start: Annotated[float, Field(ge=0)] = 0,
@@ -156,7 +106,7 @@ def analyze_sound(
     return audio.analyze(sound, start, end)
 
 
-@_tool(CREATE)
+@tool(CREATE)
 def edit_sound(
     sound: Sound,
     operations: Annotated[
@@ -176,7 +126,7 @@ def edit_sound(
     return audio.edit(sound, operations, output_name, output_folder)
 
 
-@_tool(CREATE)
+@tool(CREATE)
 def make_variations(
     sound: Sound,
     count: Annotated[int, Field(ge=1, le=20)] = 4,
@@ -230,7 +180,7 @@ def make_variations(
     )
 
 
-@_tool(CREATE)
+@tool(CREATE)
 def play_sound(
     sound: Sound,
     action: Annotated[
