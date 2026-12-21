@@ -345,23 +345,14 @@ def _take_key(row: sqlite3.Row) -> tuple[str, str]:
     return row["folder"], re.sub(r"[\s_-]*\d+$", "", row["title"] or row["file_name"]).lower()
 
 
-def search(
-    query: str = "",
-    *,
-    field: Field = "any",
-    match: Match = "words",
-    exclude: str = "",
+def filter_sql(
     library: str | None = None,
     folder: str | None = None,
     category: str | None = None,
     min_seconds: float | None = None,
     max_seconds: float | None = None,
-    group_takes: bool = True,
-    limit: int = 20,
-    offset: int = 0,
-) -> dict[str, Any]:
-    limit = max(1, min(limit, 100))
-    offset = max(0, offset)
+) -> tuple[list[str], list[Any]]:
+    """WHERE clauses over the sounds table for the filters that tools share."""
     clauses, params = ["1=1"], []
     if library:
         clauses.append("library LIKE ? ESCAPE '\\'")
@@ -379,6 +370,27 @@ def search(
     if max_seconds is not None:
         clauses.append("duration <= ?")
         params.append(max_seconds)
+    return clauses, params
+
+
+def search(
+    query: str = "",
+    *,
+    field: Field = "any",
+    match: Match = "words",
+    exclude: str = "",
+    library: str | None = None,
+    folder: str | None = None,
+    category: str | None = None,
+    min_seconds: float | None = None,
+    max_seconds: float | None = None,
+    group_takes: bool = True,
+    limit: int = 20,
+    offset: int = 0,
+) -> dict[str, Any]:
+    limit = max(1, min(limit, 100))
+    offset = max(0, offset)
+    clauses, params = filter_sql(library, folder, category, min_seconds, max_seconds)
     query = query.strip()
     if query and match != "words":
         patterns = {

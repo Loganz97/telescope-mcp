@@ -8,10 +8,10 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from . import TelescopeError, audio, config, library
+from . import TelescopeError, audio, config, library, tools_discovery
 from .app import CREATE, READ, OutputFolder, OutputName, Sound, mcp, tool
 
-__all__ = ["mcp"]
+__all__ = ["mcp", "tools_discovery"]
 
 
 @tool(READ)
