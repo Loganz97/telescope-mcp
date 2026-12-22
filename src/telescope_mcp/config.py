@@ -110,3 +110,8 @@ def export_dir() -> Path:
     if chosen := _setting("exportPath"):
         return Path(chosen)
     return Path.home() / "Music" / "Telescope MCP Exports"
+
+
+def listening() -> bool:
+    """Whether the user lets the server send audio to their assistant."""
+    return os.environ.get("TELESCOPE_MCP_LISTEN", "").strip().lower() in {"1", "on", "true", "yes"}

@@ -16,7 +16,7 @@ need, and the assistant finds it in your library, edits it and saves a new file.
 timecode.*
 
 - **Runs on your computer.** The server makes no network requests. Search results and measurements
-  do go to the assistant you connect.
+  do go to the assistant you connect. It gets the audio itself only if you turn listening on.
 - **Keeps your originals safe.** Every edit is saved as a new file.
 - **Finds your folders for you.** It reads the ones you've already added in Telescope.
 
@@ -162,15 +162,24 @@ Night scene v01/
 | **Edit** | `edit_sound` (trim, fades, reverse, normalize, speed, distance), `make_variations` |
 | **Build** | `layer_sounds`, `build_sequence`, `fit_to_length` |
 | **Deliver** | `export_sounds`, `edit_cue_sheet`, `export_timeline` |
+| **Listen** (optional) | `listen_to_sound`, for models that take audio |
 | **Organize** | `index_library`, `library_overview`, `edit_shortlist`, `show_shortlist` |
 
-An assistant can't hear. It chooses from the tags in each file and from measurements such as
-loudness and brightness, so listen before you commit to a sound.
+## Best results: use a model that can hear
+
+Any assistant can choose from the tags in each file and from measurements such as loudness and
+brightness. **GPT-6.3 Astra in Codex** and **Gemini 3.8 Flash in Gemini CLI** can also listen to your
+sounds once you turn that on. [Choosing a model](docs/choosing-a-model.md) shows you how, and what
+to check in your sounds' license first.
+
+Whichever you use, listen before you commit to a sound. Say "play it" to hear any result.
 
 ## Documentation
 
 - **[User guide](docs/user-guide.md):** what to ask for, what each edit does, and fixes for common
   problems.
+- **[Choosing a model](docs/choosing-a-model.md):** which assistants can hear your sounds, and how
+  to turn that on.
 - **[Agent guide](docs/agent-guide.md):** how an AI agent should use the tools.
 - **[Command line](docs/command-line.md):** every tool from a terminal or a script, without MCP.
 - **[AGENTS.md](AGENTS.md):** for people and coding agents changing this project.

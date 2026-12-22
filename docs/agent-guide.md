@@ -14,8 +14,12 @@ a shell, use the same tools through the [command line](command-line.md).
 5. `edit_sound`, `make_variations` or one of the building tools below.
 6. Tell the user the saved path.
 
-You can't hear audio. Say what the tags and measurements show, and don't describe how a sound
-"feels" as if you'd listened to it.
+Unless you have `listen_to_sound` and take audio input, you can't hear. Say what the tags and
+measurements show, and don't describe how a sound "feels" as if you'd listened to it.
+
+`listen_to_sound` exists only when the user has [turned listening on](choosing-a-model.md). It sends
+audio to your provider, so use it on your last few candidates and on what you make, never to work
+through a whole library. If no audio reaches you, tell the user and use `analyze_sound`.
 
 ## Searching
 

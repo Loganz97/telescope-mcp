@@ -30,8 +30,9 @@ Describe what you hear in your head, plus anything that matters about length or 
 Then ask it to **play** a result, or to **show it in its folder** so you can drag it into your
 timeline.
 
-The assistant can't hear. It works from the tags Ocular Sounds embeds in each file, along with
-measurements such as loudness and brightness. Your ears make the final call.
+Most assistants can't hear. They work from the tags Ocular Sounds embeds in each file, along with
+measurements such as loudness and brightness. A few models [can also listen](choosing-a-model.md) if
+you turn that on. Either way, your ears make the final call.
 
 ## Find more like it, and keep your picks
 

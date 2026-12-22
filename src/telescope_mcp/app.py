@@ -11,7 +11,16 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import TelescopeError, __version__
+from . import TelescopeError, __version__, config
+
+NO_HEARING = """\
+You can't hear audio. Judge a sound by its keywords, folder and length plus the numbers from
+analyze_sound, and let the user's ears decide between close candidates."""
+
+HEARING = """\
+Judge a sound by its keywords, folder and length plus the numbers from analyze_sound. If you take
+audio input, also use listen_to_sound on your last two or three candidates and on what you make.
+It sends a reduced copy without detail above 12 kHz, so let the user's ears decide."""
 
 INSTRUCTIONS = """\
 Finds and edits sounds in the user's Telescope / Ocular Sounds library on this computer.
@@ -19,8 +28,7 @@ Finds and edits sounds in the user's Telescope / Ocular Sounds library on this c
 Usual order: search_sounds, then analyze_sound on the best few, then play_sound so the user can
 choose, then edit_sound or make_variations. If nothing is indexed yet, call index_library first.
 
-You can't hear audio. Judge a sound by its keywords, folder and length plus the numbers from
-analyze_sound, and let the user's ears decide between close candidates.
+@HEARING@
 
 Search with the words a sound designer would tag, such as "whoosh fast airy". If a search is thin,
 try synonyms or browse with library_overview. Sounds are named and tagged in English.
@@ -35,7 +43,11 @@ the frame rate and the timeline's start before you do.
 Original files are never changed. Every edit is saved as a new WAV file whose path is returned.
 """
 
-mcp = MCPServer("telescope", version=__version__, instructions=INSTRUCTIONS)
+mcp = MCPServer(
+    "telescope",
+    version=__version__,
+    instructions=INSTRUCTIONS.replace("@HEARING@", HEARING if config.listening() else NO_HEARING),
+)
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 CREATE = ToolAnnotations(
