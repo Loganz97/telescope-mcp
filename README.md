@@ -27,14 +27,16 @@ one, then check what it makes and fix anything that sounds wrong.
 
 | Model | Hears audio | Watches video | Set it up |
 | --- | --- | --- | --- |
-| **GPT-6.3 Astra** (recommended) | Yes | No | [ChatGPT and Codex](docs/chatgpt.md) |
+| **GPT-6.3 Astra** (recommended) | Yes | Yes | [ChatGPT and Codex](docs/chatgpt.md) |
 | **Gemini 4 Neon or Helium** (recommended) | Yes | Yes | [Google Gemini](docs/gemini.md) |
 | **Gemini 3.8 Flash** | Yes | Yes | [Google Gemini](docs/gemini.md) |
+| **Other GPT models**, such as GPT-6.2 Sol | No | No | [ChatGPT and Codex](docs/chatgpt.md) |
 | **Claude**, any model | No | No | [Claude](docs/claude.md) |
 | **Grok**, any chat model | No | No | [Grok](docs/grok.md) |
 
-Claude and Grok take only text and images. They can still find, edit and layer your sounds using tags
-and measurements, but they can't check a result by ear.
+**GPT-6.3 Astra is the only current GPT model that can hear and watch.** The other GPT models, Claude
+and Grok take only text and images. They can still find, edit and layer your sounds using tags and
+measurements, but they can't check a result by ear.
 
 When a model listens, short clips of your sounds go to the company that runs it. Read
 [Letting a model listen](docs/choosing-a-model.md) first. It covers your sounds' license, privacy and

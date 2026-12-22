@@ -40,7 +40,7 @@ choose.
 
 ## Models that watch video
 
-Gemini models can take video as well as audio. If you're
-[lining sounds up with a video](user-guide.md#spot-sounds-to-your-videos-timeline), give Gemini the
-video in your chat and ask it to list the moments that need sound. Check the times it gives you
+GPT-6.3 Astra and the Gemini models in the table can watch video as well as hear. If you're
+[lining sounds up with a video](user-guide.md#spot-sounds-to-your-videos-timeline), give
+the model your video, if your app accepts video files, and ask it to list the moments that need sound. Check the times it gives you
 before you export. This server doesn't open or send video.
