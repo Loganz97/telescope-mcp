@@ -1,16 +1,28 @@
 # telescope-mcp
 
-Let ChatGPT, Claude, Gemini or Grok search and edit the sounds you manage with
-[Telescope](https://ocularsounds.com/), the sample manager from Ocular Sounds. Ask for "a deep
-boom with a long tail" or "eight footsteps in heels that don't sound copied," and the assistant
-finds the files, plays you the candidates and saves edited copies. It can also layer sounds, build
-footstep sequences, loop ambiences, match loudness, send a whole batch to your project folder and
-line sounds up with moments in your video.
+[![Tests](https://github.com/Loganz97/telescope-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/Loganz97/telescope-mcp/actions)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Everything runs on your computer. The server makes no network requests, and your original files
-are never changed. Search results and measurements do go to whichever assistant you connect.
+Let ChatGPT, Claude, Gemini or Grok search and edit the sounds you manage with
+[Telescope](https://ocularsounds.com/), the sample manager from Ocular Sounds. Describe what you
+need, and the assistant finds it in your library, edits it and saves a new file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/timeline-dark.svg">
+  <img alt="Waveforms of three tracks on a 40-second timeline: a night ambience throughout, footsteps from 6 seconds, and a layered hit at 22.5 seconds." src="docs/images/timeline-light.svg">
+</picture>
+
+*A 40-second scene made with this server: an ambience, footsteps and a hit, each placed at its
+timecode.*
+
+- **Runs on your computer.** The server makes no network requests. Search results and measurements
+  do go to the assistant you connect.
+- **Keeps your originals safe.** Every edit is saved as a new file.
+- **Finds your folders for you.** It reads the ones you've already added in Telescope.
 
 ## Quick start
+
+You need Windows, macOS or Linux, and some sounds on your computer.
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
    [Git](https://git-scm.com/downloads).
@@ -29,10 +41,131 @@ are never changed. Search results and measurements do go to whichever assistant 
    | [Google Gemini](docs/gemini.md) | `agy mcp add telescope telescope-mcp` |
    | [Grok](docs/grok.md) | `grok mcp add telescope -- telescope-mcp` |
 
-4. Start a new chat and say: "Index my Telescope library."
+4. Start a new chat and say: "Index my Telescope library." It takes about 10 seconds for a few
+   thousand sounds.
 
 If your terminal says `telescope-mcp` isn't found, run `uv tool update-shell` and open a new
 terminal.
+
+## How it finds your sounds
+
+**It doesn't matter where Telescope is installed.** The server never opens the app. It reads the
+list of folders you've added there, so in most cases you don't have to point it at anything.
+
+| Your setup | What to do |
+| --- | --- |
+| Your folders are already in Telescope | Say "Index my Telescope library." |
+| Your sounds are somewhere else, or you don't have Telescope | Name the folder: "Index the sounds in D:\Sound Libraries." Folders inside it are included. |
+| You added, moved or unzipped sounds | Say "Rescan my library." |
+| A library is still a .zip file | Unzip it first, then rescan. |
+
+The server only looks in Telescope's folders and the ones you name. It doesn't search the rest of
+your computer. After the first time, it remembers your folders in every new chat.
+
+## Examples
+
+These were made with the server's own tools from Ocular Sounds libraries. The pictures are drawn
+from the files it saved. The audio isn't included, because the sounds belong to Ocular Sounds.
+
+### Layer a hit
+
+> "Put a deep boom under a metal impact, with a whoosh leading into it."
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/layers-dark.svg">
+  <img alt="Waveforms of a whoosh, an impact and a boom, and the single file that combines them. The impact and boom peak together at 3 seconds." src="docs/images/layers-light.svg">
+</picture>
+
+The assistant searched for each part, lined up the loudest moments of the impact and the boom, and
+turned the mix down by 1.9 dB so it wouldn't clip.
+
+<details>
+<summary>What the assistant sent</summary>
+
+Sound ids come from your own index, so yours will be different.
+
+```json
+{
+  "layers": [
+    {"sound": 2056, "at": 2.6, "align": "peak", "gain_db": -4},
+    {"sound": 2174, "at": 3.0, "align": "peak"},
+    {"sound": 2264, "at": 3.0, "align": "peak", "gain_db": -3}
+  ],
+  "output_name": "Whoosh impact boom"
+}
+```
+
+</details>
+
+### Build footsteps
+
+> "Twelve steps in high heels on wood, slowing to a stop."
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/footsteps-dark.svg">
+  <img alt="Waveform of twelve footsteps over nine seconds, with the gaps between them growing." src="docs/images/footsteps-light.svg">
+</picture>
+
+It used five single-step recordings and never played the same one twice in a row. The steps slow
+from 110 to 40 a minute.
+
+<details>
+<summary>What the assistant sent</summary>
+
+```json
+{
+  "sounds": [1198, 1199, 1200, 1201, 1202],
+  "count": 12,
+  "rate": 110,
+  "end_rate": 40,
+  "movement": "alternate",
+  "output_name": "Heels slow to a stop"
+}
+```
+
+</details>
+
+### Line sounds up with your video
+
+> "My scene is 40 seconds at 24 fps and starts at 01:00:00:00. Night ambience throughout, the heels
+> at 01:00:06:00, and the hit at 01:00:22:12."
+
+That's the picture at the top of this page. You get one long file per track to drop at the start of
+your timeline, a separate file for each sound and a spreadsheet of what goes where:
+
+```
+Night scene v01/
+├── Stems/
+│   ├── Ambience.wav
+│   ├── Effects.wav
+│   └── Foley.wav
+├── Cues/
+│   ├── 001 01-00-00-00 night field.wav
+│   ├── 002 01-00-06-00 heels slow to a stop.wav
+│   └── 003 01-00-22-12 the reveal.wav
+└── cue list.csv
+```
+
+### More to try
+
+- "Find a riser under six seconds that feels tense, and play me the best two."
+- "Find more like this one, but darker."
+- "Make five variations of this door so it doesn't sound copied."
+- "Loop this ambience to exactly 90 seconds."
+- "Export these 12 sounds to my project at 48 kHz, all at the same loudness."
+
+## What it can do
+
+| Area | Tools |
+| --- | --- |
+| **Find** | `search_sounds`, `find_similar_sounds`, `get_sound`, `analyze_sound`, `play_sound` |
+| **Edit** | `edit_sound` (trim, fades, reverse, normalize, speed, distance), `make_variations` |
+| **Build** | `layer_sounds`, `build_sequence`, `fit_to_length` |
+| **Deliver** | `export_sounds`, `edit_cue_sheet`, `export_timeline` |
+| **Organize** | `index_library`, `library_overview`, `edit_shortlist`, `show_shortlist` |
+
+An assistant can't hear. It chooses from the tags in each file and from measurements such as
+loudness and brightness, so listen before you commit to a sound.
 
 ## Documentation
 

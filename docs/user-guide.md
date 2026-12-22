@@ -10,6 +10,10 @@ The assistant picks up the folders you've set in Telescope. If you haven't added
 the folder yourself: "Index the sounds in D:\Sound Libraries." A library of a few thousand sounds
 takes about 10 seconds.
 
+It doesn't matter where Telescope is installed, and the app doesn't have to be open. The assistant
+looks only in the folders set in Telescope and the ones you name, including any folders inside them.
+It remembers them, so you do this once.
+
 Ask for a rescan whenever you add sounds, unzip a library or reconnect a drive. Libraries that are
 still zipped can't be searched, and the assistant will tell you if it finds any.
 
