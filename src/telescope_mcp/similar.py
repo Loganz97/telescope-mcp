@@ -2,7 +2,8 @@
 
 Each sound is reduced to a short list of numbers: the level in 24 mel-spaced bands and how much
 each one moves, brightness, noisiness, the shape of the envelope, length, stereo width and the
-number of events. Every number is replaced by its rank across the library, so none of them
+number of events. Tags, and what a listening model wrote about both sounds, then adjust the order.
+Every number is replaced by its rank across the library, so none of them
 dominates because of its units. No trained models are involved.
 
 Measurements are kept in their own file, similarity.db, keyed by path, size and modification
@@ -23,7 +24,7 @@ from typing import Any, Literal
 
 import numpy as np
 
-from . import TelescopeError, audio, config, library
+from . import TelescopeError, audio, config, heard, library
 from .metadata import read_info
 
 # Raise this when a measurement changes, so that stored ones are made again.
@@ -35,6 +36,8 @@ WHOLE_SECONDS = 12.0
 OPENING_SECONDS = 6.0
 WINDOW_SECONDS = 2.0
 BANDS = 24
+# How far identical listening tags can move a sound up. The same tags in its metadata are worth 0.8.
+HEARD_WEIGHT = 1.2
 
 Steer = Literal["darker", "brighter", "shorter", "longer", "punchier", "softer"]
 MatchOn = Literal["sound_and_tags", "sound_only"]
@@ -267,6 +270,11 @@ def _words(row: dict[str, Any]) -> set[str]:
     return {word for word in words if len(word) > 1}  # single letters are note names
 
 
+def _heard_words(note: dict[str, str]) -> set[str]:
+    """The tags of a listening note as single words, so "metal door" and "metal gate" share one."""
+    return {word for word in library._words(note["tags"]) if word not in library.STOPWORDS}
+
+
 def _hz(value: float) -> str:
     return f"{round(2**value, -1):,.0f} Hz"
 
@@ -432,10 +440,19 @@ def find_similar(
             row["path"]
             for row in db.execute(f"SELECT path FROM sounds WHERE {' AND '.join(clauses)}", params)
         ]
+        described = heard.notes_by_id(db)
+    # Numbered takes of one sound share a note.
+    ears: dict[Any, set[str]] = {}
+    for row in rows.values():
+        if row["id"] in described:
+            ears.setdefault(library._take_key(row), set()).update(
+                _heard_words(described[row["id"]])
+            )
     reference = _reference_row(source, rows)
     ref_path = str(source)
     ref_take = library._take_key(reference)
     ref_words = _words(reference)
+    ref_ears = ears.get(ref_take, set())
     scope = [
         path
         for path in wanted
@@ -511,6 +528,19 @@ def find_similar(
                 scores[i] += 0.8 * (1 - shared)
                 scores[i] += 0.4 * (row["vendor_category"] != reference["vendor_category"])
                 scores[i] += 0.2 * (row["category"] != reference["category"])
+        if ref_ears:
+            uses: dict[str, int] = {}
+            for words in ears.values():
+                for word in words:
+                    uses[word] = uses.get(word, 0) + 1
+
+            def worth(words: set[str]) -> float:
+                return sum(math.log(1 + len(ears) / uses[word]) for word in words)
+
+            # Only ever a bonus, so a sound nobody has described yet isn't pushed down for it.
+            for i, path in enumerate(candidates):
+                if words := ears.get(library._take_key(rows[path])):
+                    scores[i] -= HEARD_WEIGHT * worth(ref_ears & words) / worth(ref_ears | words)
         ranked = sorted(zip(scores.tolist(), candidates, strict=True))
 
     positions = {path: i for i, path in enumerate(candidates)}
@@ -538,6 +568,8 @@ def find_similar(
                 common,
             ),
         }
+        if alike := sorted(ref_ears & ears.get(library._take_key(row), set())):
+            item["why"].append("heard in both: " + ", ".join(alike[:5]))
         if len(takes) > 1:
             item["take_count"] = len(takes)
         results.append(item)

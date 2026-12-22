@@ -10,18 +10,21 @@ import io
 import json
 import time
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import numpy as np
 import soundfile
-from mcp.types import AudioContent, TextContent
+from mcp.types import AudioContent, TextContent, ToolAnnotations
 from pydantic import Field
 
-from . import TelescopeError, audio, config, dsp, library
+from . import TelescopeError, audio, config, dsp, heard, library
 from .app import READ, Sound, tool
 
 RATE = 24000  # keeps everything below 12 kHz, more than current models use
 MAX_SECONDS = 30.0
+SAVE = ToolAnnotations(
+    read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False
+)
 KEEP_SECONDS = 24 * 3600  # how long the copies stay on disk
 
 
@@ -78,9 +81,10 @@ def listen_to_sound(
     user asked for. Long sounds need several calls with a later start. If no audio reaches you,
     open clip_path with your own file reader if it takes audio. If that fails too, use
     analyze_sound and say you haven't heard it. Never describe a sound as if you heard it when you
-    didn't.
+    didn't. When you've heard a library sound, save what you heard with save_listening_notes.
     """
     data, about = clip(sound, start, seconds)
+    heard.mark_listened(library.resolve(sound))
     about["clip_path"] = str(_keep(data, Path(about["file"]).stem))
     # The audio comes first because Codex's instructions show models how to pass on content[0].
     return [
@@ -91,5 +95,37 @@ def listen_to_sound(
     ]
 
 
+def save_listening_notes(
+    notes: Annotated[list[heard.Note], Field(min_length=1, max_length=50)],
+) -> dict[str, Any]:
+    """Save what you heard in library sounds, so later searches and similarity can use it.
+
+    Only for sounds whose audio reached you from listen_to_sound. Describe what you heard, never
+    what the file name or keywords say, because a note copied from the tags adds nothing and a
+    guess misleads later searches. Saving again replaces the note. The sound files aren't changed.
+    """
+    return heard.save(notes)
+
+
+def sounds_without_notes(
+    library_name: Annotated[str | None, Field(description='Such as "Foundation".')] = None,
+    folder: Annotated[str | None, Field(description="Part of a folder path.")] = None,
+    category: Annotated[
+        str | None, Field(description="UCS category, CatID or vendor category.")
+    ] = None,
+    limit: Annotated[int, Field(ge=1, le=50)] = 10,
+) -> dict[str, Any]:
+    """List the next library sounds nobody has described yet, one per group of numbered takes.
+
+    Use it when the user asks you to listen through a library or folder. Before you start, tell
+    them how many sounds and minutes are left and that each clip goes to your provider, and get a
+    yes. Then repeat: take the next few, hear each with listen_to_sound, and save them with
+    save_listening_notes. Progress is kept, so the work can stop and continue in another chat.
+    """
+    return heard.undescribed(library_name, folder, category, limit)
+
+
 if config.listening():
     tool(READ)(listen_to_sound)
+    tool(SAVE)(save_listening_notes)
+    tool(READ)(sounds_without_notes)

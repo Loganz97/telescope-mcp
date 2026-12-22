@@ -45,6 +45,10 @@ The first similarity search has to measure your library, which takes a few minut
 thousand sounds. The assistant may need several calls to finish. Later searches take about a
 second.
 
+If your model can hear, it can also save notes on what your sounds sound like. Those notes make
+searches and similar sounds better: see
+[Build up listening notes](choosing-a-model.md#build-up-listening-notes).
+
 Your picks are kept in shortlists that last between chats. They're separate from Telescope's
 collections and don't show up in Telescope. Removing a pick never deletes a file.
 

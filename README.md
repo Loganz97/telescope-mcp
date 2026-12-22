@@ -195,7 +195,7 @@ Night scene v01/
 | **Edit with Telescope** | `use_telescope_tools` (Distance, Variation, Normalize, Fade In, Fade Out), on Windows |
 | **Build** | `layer_sounds`, `build_sequence`, `fit_to_length` |
 | **Deliver** | `export_sounds`, `edit_cue_sheet`, `export_timeline` |
-| **Listen** | `listen_to_sound`, for models that take audio |
+| **Listen** | `listen_to_sound`, `save_listening_notes`, `sounds_without_notes`, for models that take audio |
 | **Organize** | `index_library`, `library_overview`, `edit_shortlist`, `show_shortlist` |
 
 ## Documentation

@@ -23,7 +23,8 @@ audio input, also hear it with listen_to_sound: your last two or three candidate
 recommend one, and every sound you make before you hand it over. Compare what you hear with what
 the user asked for. If something is off, such as a click, a hit that lands late, a buried layer or
 a tail that's cut, change the settings and make it again, up to three times. Then tell the user
-what you checked and anything that's still not right. If you don't take audio input, don't call
+what you checked and anything that's still not right. After you hear a library sound, save what you
+heard with save_listening_notes, which makes later searches better. If you don't take audio input, don't call
 listen_to_sound, and say you haven't heard the result."""
 
 INSTRUCTIONS = """\

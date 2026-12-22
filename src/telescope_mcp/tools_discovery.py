@@ -29,7 +29,7 @@ def find_similar_sounds(
         similar.MatchOn,
         Field(
             description="sound_and_tags favors the same category and keywords. sound_only "
-            "compares the audio alone, which can turn up matches from unrelated categories."
+            "ignores the library's own tags, which can turn up matches from unrelated categories."
         ),
     ] = "sound_and_tags",
     library_name: Annotated[str | None, Field(description='Such as "Foundation".')] = None,
@@ -46,8 +46,10 @@ def find_similar_sounds(
 ) -> dict[str, Any]:
     """Find sounds like a given one, such as "more like this, but darker".
 
-    Compares measured tone, envelope, length, width and event count, and by default tags. It can't
-    hear, so let the user's ears decide. Each result says why it matched.
+    Compares measured tone, envelope, length, width and event count, and by default tags. Notes saved
+    with save_listening_notes count too, when both sounds have them. It can't hear, so listen to
+    the closest few if you take audio, or let the user's ears decide. Each result says why it
+    matched.
 
     The first calls on a library measure the audio for about 30 seconds each. While
     not_measured_yet is above 0, call again with the same options for better matches.

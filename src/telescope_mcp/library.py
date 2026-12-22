@@ -79,7 +79,7 @@ INFO_COLUMNS = (
 Match = Literal["words", "contains", "starts_with", "ends_with", "equals"]
 Field = Literal[
     "any", "title", "keywords", "description", "category", "subcategory", "cat_id",
-    "vendor_category", "library", "folder", "file_name",
+    "vendor_category", "library", "folder", "file_name", "heard",
 ]  # fmt: skip
 
 
@@ -87,6 +87,8 @@ Field = Literal[
 def connect() -> Iterator[sqlite3.Connection]:
     home = config.data_dir()
     home.mkdir(parents=True, exist_ok=True)
+    from . import heard  # heard needs this module too
+
     db = sqlite3.connect(home / "index.db", timeout=30)
     try:
         db.row_factory = sqlite3.Row
@@ -100,6 +102,7 @@ def connect() -> Iterator[sqlite3.Connection]:
                 f"The index at {home / 'index.db'} was made by a different version of "
                 "telescope-mcp. Delete that file and index the library again."
             )
+        heard.attach(db, home)
         with db:
             yield db
     finally:
@@ -263,13 +266,18 @@ def _id_for(db: sqlite3.Connection, path: Path) -> int | None:
 
 
 def get_sound(sound_id: int) -> dict[str, Any]:
+    from . import heard
+
     with connect() as db:
         row = db.execute("SELECT * FROM sounds WHERE id = ?", [sound_id]).fetchone()
+        note = heard.notes_by_id(db).get(sound_id)
     if row is None:
         raise TelescopeError(f"There's no sound with id {sound_id}. Search again for current ids.")
     result = {key: value for key, value in dict(row).items() if key not in ("mtime", "root")}
     result["duration"] = round(row["duration"], 3)
     result["file_available"] = os.path.isfile(row["path"])
+    if note:
+        result["heard"] = note
     return result
 
 
@@ -325,11 +333,19 @@ def _term(word: str, column: str | None) -> str:
 
 
 def _hits(db: sqlite3.Connection, word: str, column: str | None) -> set[int]:
-    query = _term(word, column)
-    return {
-        row[0]
-        for row in db.execute("SELECT rowid FROM sounds_fts WHERE sounds_fts MATCH ?", [query])
-    }
+    """Sounds with a word in their tags, or in what a listening model wrote about them."""
+    from . import heard
+
+    found: set[int] = set()
+    if column != "heard":
+        query = _term(word, column)
+        found |= {
+            row[0]
+            for row in db.execute("SELECT rowid FROM sounds_fts WHERE sounds_fts MATCH ?", [query])
+        }
+    if column in (None, "heard"):
+        found |= heard.matches(db, _term(word, None)).keys()
+    return found
 
 
 def _vocabulary(db: sqlite3.Connection) -> list[str]:
@@ -337,6 +353,8 @@ def _vocabulary(db: sqlite3.Connection) -> list[str]:
     for row in db.execute(f"SELECT {', '.join(TEXT_COLUMNS)} FROM sounds"):
         for value in row:
             words.update(_words(value or ""))
+    for row in db.execute("SELECT description, tags FROM heard.notes"):
+        words.update(_words(f"{row[0]} {row[1]}"))
     return [word for word in words if len(word) > 2]
 
 
@@ -391,6 +409,8 @@ def search(
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
     clauses, params = filter_sql(library, folder, category, min_seconds, max_seconds)
+    from . import heard
+
     query = query.strip()
     if query and match != "words":
         patterns = {
@@ -400,21 +420,28 @@ def search(
             "equals": _like(query),
         }
         names = (*TEXT_COLUMNS, "file_name") if field == "any" else (field,)
-        clauses.append("(" + " OR ".join(f"{n} LIKE ? ESCAPE '\\'" for n in names) + ")")
-        params += [patterns[match]] * len(names)
+        tests = [f"{n} LIKE ? ESCAPE '\\'" for n in names if n != "heard"]
+        if field in ("any", "heard"):
+            tests += [
+                f"id IN (SELECT s.id FROM {heard.JOIN} WHERE n.{n} LIKE ? ESCAPE '\\')"
+                for n in ("description", "tags")
+            ]
+        clauses.append("(" + " OR ".join(tests) + ")")
+        params += [patterns[match]] * len(tests)
 
     notes: list[str] = []
     with connect() as db:
         total = db.execute("SELECT count(*) FROM sounds").fetchone()[0]
         if not total:
             raise TelescopeError("Nothing is indexed yet. Call index_library first.")
+        described = heard.notes_by_id(db)
         rows = {
             row["id"]: row
             for row in db.execute(f"SELECT * FROM sounds WHERE {' AND '.join(clauses)}", params)
         }
         scores: dict[int, float] = dict.fromkeys(rows, 0.0)
         if query and match == "words":
-            if field not in ("any", *TEXT_COLUMNS):
+            if field not in ("any", "heard", *TEXT_COLUMNS):
                 raise TelescopeError(f'Searching {field} needs match set to "contains".')
             column = None if field == "any" else field
             all_words = list(dict.fromkeys(_words(query)))
@@ -446,15 +473,17 @@ def search(
                 notes.append("Not found anywhere: " + ", ".join(missing) + ".")
             usable = [word for word, found in hits.items() if found]
             if usable:
-                expression = " OR ".join(_term(word, column) for word in usable)
-                bm25 = {
-                    row[0]: -row[1]
+                bm25: dict[int, float] = {}
+                if column in (None, "heard"):
+                    bm25 = heard.matches(db, " OR ".join(_term(word, None) for word in usable))
+                if column != "heard":
+                    expression = " OR ".join(_term(word, column) for word in usable)
                     for row in db.execute(
                         f"SELECT rowid, bm25(sounds_fts, {WEIGHTS}) FROM sounds_fts "
                         "WHERE sounds_fts MATCH ?",
                         [expression],
-                    )
-                }
+                    ):
+                        bm25[row[0]] = bm25.get(row[0], 0.0) - row[1]
                 # Rare words say more than common ones, so they count for more in partial matches.
                 rarity = {word: math.log(1 + total / len(hits[word])) for word in usable}
                 for i in keep:
@@ -488,6 +517,8 @@ def search(
         for key in ("musical_key", "bpm"):
             if first[key]:
                 item[key] = first[key]
+        if note := next((described[t["id"]] for t in takes if t["id"] in described), None):
+            item["heard"] = note
         if len(takes) > 1:
             item["other_takes"] = [
                 {"id": t["id"], "title": t["title"], "seconds": round(t["duration"], 2)}

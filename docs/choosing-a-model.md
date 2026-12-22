@@ -29,6 +29,23 @@ gemini mcp add --scope user -e TELESCOPE_MCP_LISTEN=off telescope telescope-mcp
 If you've already added the server, remove it first with `codex mcp remove telescope` or
 `gemini mcp remove --scope user telescope`.
 
+## Build up listening notes
+
+Search reads the tags in each file, so it misses a sound whose tags don't mention what you asked
+for. A model that can hear can fill that gap. When it listens to a sound in your library, it saves a
+short description and some tags. Later searches read those notes, even with a different model, and
+similar sounds with matching notes move up.
+
+Notes build up as you work. To describe part of your library in one go, ask: "Listen through the
+Stride folder and save notes." The assistant tells you how many sounds and minutes that is before it
+starts, and numbered takes of one sound share a note. Each clip goes to the company that runs your
+assistant and uses up some of your plan, so start with one folder and check your sounds' license
+first.
+
+The notes are in `heard.db` in the `.telescope-mcp` folder in your home folder. They stay when you
+move your sounds or rebuild the index, and your sound files aren't changed. Models can mishear, so
+if a note is wrong, ask the assistant to correct or delete it.
+
 ## What a model hears
 
 The server sends up to 30 seconds at a time, as 16-bit audio at 24 kHz. Your files aren't changed.

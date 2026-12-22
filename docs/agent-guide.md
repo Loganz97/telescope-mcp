@@ -30,10 +30,26 @@ candidates, and on everything you make before you hand it over.
    times.
 4. Tell the user what you checked, what you changed and anything that's still not right.
 
-The clip goes to your provider, so don't work through a whole library this way. If no audio reaches
+The clip goes to your provider, so work through a folder or library only when the user asks you to.
+If no audio reaches
 you, try opening `clip_path` with your own file reader. If that fails, use `analyze_sound` and say
 you haven't heard the sound. In Codex's code mode, pass the clip on with `audio(result.content[0])`.
 The user can [turn listening off](choosing-a-model.md), and then this tool isn't listed.
+
+### Saving what you hear
+
+After you hear a library sound, save it with `save_listening_notes`. Searches read those notes, and
+`find_similar_sounds` moves up sounds whose notes share tags.
+
+- Write what you heard. Don't copy the file name or keywords, since search already reads those.
+- Say what it resembles as well as what it is, such as "like a large animal breathing out."
+- Use plain, common words for tags, so that notes on related sounds match each other.
+- Leave out what's missing. A tag such as "no reverb" would match a search for "reverb."
+- If no audio reached you, don't save a note.
+
+When the user asks you to describe a folder or library, call `sounds_without_notes`. Tell them how
+many sounds and minutes are left and wait for a yes. Then hear and save a few at a time. In search
+results, your notes are under `heard`.
 
 ## Searching
 
@@ -63,7 +79,8 @@ search.
   Each call takes about 30 seconds.
 - `match_on: "sound_only"` ignores tags. It can turn up useful sounds from unrelated categories,
   and more misses.
-- Treat the results as candidates. They come from measurements and tags, so let the user listen.
+- Treat the results as candidates. They come from measurements, tags and any listening
+  notes. Hear the closest few if you can, and let the user listen.
 
 ## Keeping picks
 
