@@ -40,11 +40,35 @@ and nothing is trained.
   Download  @SIZE@ from huggingface.co
   Saved in  @FOLDER@
 
-Check your sounds' license before you index them. Some licenses, including Ocular Sounds', don't
-allow using the sounds to train, test or evaluate AI. If you aren't sure that yours allows this, ask
-the company that sold them.
+Check your sounds' license first, because once this is set up, every indexed sound is measured, and
+so are the ones you add later. To measure only some, press Ctrl+C now and name them:
+telescope-mcp setup-sound --only "My Recordings"
+
+Some licenses, including Ocular Sounds', don't allow using the sounds to train, test or evaluate AI.
+If you aren't sure that yours allows this, ask the company that sold them.
 """
 INSTALL = 'uv tool install "telescope-mcp[sound] @ git+https://github.com/Loganz97/telescope-mcp"'
+
+
+LICENSES = (
+    "Some licenses, including Ocular Sounds', don't allow using the sounds to train, test or "
+    "evaluate AI, so check first."
+)
+
+
+def offer(minutes: float) -> str:
+    """One line for the assistant to pass on when a library is first indexed."""
+    steps = "" if packages_installed() else f"{INSTALL} and then "
+    return (
+        "Optional: search by sound finds sounds by how they sound, whatever their tags say. To add "
+        f"it, the user can run this in a terminal: {steps}telescope-mcp setup-sound. It downloads "
+        f"{_megabytes()} and then measures the library in the background, about {minutes:.0f} "
+        f"minutes for this one. {LICENSES}"
+    )
+
+
+def _megabytes() -> str:
+    return f"{sum(size for size, _ in FILES.values()) / 1e6:.0f} MB"
 
 
 def folder() -> Path:
@@ -56,8 +80,7 @@ def path(name: str) -> Path:
 
 
 def about() -> str:
-    size = sum(size for size, _ in FILES.values())
-    return ABOUT.replace("@SIZE@", f"{size / 1e6:.0f} MB").replace("@FOLDER@", str(folder()))
+    return ABOUT.replace("@SIZE@", _megabytes()).replace("@FOLDER@", str(folder()))
 
 
 def packages_installed() -> bool:
@@ -144,13 +167,16 @@ def download(progress: Callable[[str, int, int], None] = lambda *_: None) -> lis
 
 def remove() -> None:
     """Delete the model and everything made with it, which turns search by sound off."""
-    from . import vectors
+    from . import background, vectors
 
+    background.stop()
     vectors.release()
     try:
         if folder().exists():
             shutil.rmtree(folder())
         vectors.delete()
+        for name in ("sound.json", "sound-problem.txt"):
+            (config.data_dir() / name).unlink(missing_ok=True)
     except OSError as error:
         raise TelescopeError(
             f"{error.filename} is in use. Close your assistant and run the command again."

@@ -29,9 +29,18 @@ def main() -> None:
     setup.add_argument(
         "--remove", action="store_true", help="delete the model and everything indexed with it"
     )
-    by_sound = commands.add_parser(
-        "index-by-sound", help="index sounds by how they sound. Ctrl+C stops it, and it resumes"
+    setup.add_argument(
+        "--only",
+        action="append",
+        metavar="NAME",
+        help="measure only sounds with this in their library name or path. Repeat it for more",
     )
+    by_sound = commands.add_parser(
+        "index-by-sound", help="measure how sounds sound now. Ctrl+C stops it, and it resumes"
+    )
+    switch = by_sound.add_mutually_exclusive_group()
+    switch.add_argument("--pause", action="store_true", help="stop the automatic measuring")
+    switch.add_argument("--resume", action="store_true", help="turn it on again")
     by_sound.add_argument("--library", help="only libraries with this in their name")
     by_sound.add_argument("--folder", help="only folders with this in their path")
     by_sound.add_argument("--category", help="only this category")
@@ -44,8 +53,12 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command in (None, "serve"):
+        import threading
+
+        from . import background
         from .server import mcp
 
+        threading.Thread(target=background.start_with_server, daemon=True).start()
         mcp.run()
         return
 
@@ -53,15 +66,15 @@ def main() -> None:
         _use_tools(args)
         return
 
-    from . import library
+    from . import background, library
 
     try:
         if args.command == "index":
-            result = library.index_library(args.folder)
+            result = background.after_indexing(library.index_library(args.folder))
         elif args.command == "search":
             result = library.search(" ".join(args.query), limit=args.limit)
         elif args.command == "setup-sound":
-            _setup_sound(args.remove)
+            _setup_sound(args.remove, args.only)
             return
         elif args.command == "index-by-sound":
             result = _index_by_sound(args)
@@ -82,8 +95,8 @@ def _progress(text: str) -> None:
         print(f"\r{text[:78]:<78}", end="", file=sys.stderr, flush=True)
 
 
-def _setup_sound(remove: bool) -> None:
-    from . import sound_model
+def _setup_sound(remove: bool, only: list[str] | None) -> None:
+    from . import background, sound_model
 
     if remove:
         sound_model.remove()
@@ -101,33 +114,54 @@ def _setup_sound(remove: bool) -> None:
     except KeyboardInterrupt:
         sys.exit("\nStopped. Run the command again and it will continue from there.")
     print("\nThe model is ready." if fetched else "The model was already downloaded and is intact.")
-    print("Next, index your sounds with: telescope-mcp index-by-sound")
+    chosen = background.change(only=only)
+    if chosen.only:
+        print("Only sounds with this in their library name or path are measured:", *chosen.only)
+    if background.start():
+        print(
+            "Your sounds are now being measured in the background, slowly enough to keep working."
+        )
+        print("To see the progress: telescope-mcp status")
+        print("To pause it: telescope-mcp index-by-sound --pause")
+    elif not chosen.automatic:
+        print("Measuring is paused. To start it: telescope-mcp index-by-sound --resume")
+    else:
+        print("There's nothing to measure yet. New sounds are measured when you index them.")
 
 
 def _index_by_sound(args: argparse.Namespace) -> dict:
-    import time
+    from . import background, sound_model, vectors
 
-    from . import vectors
-
+    sound_model.require()
+    if args.pause or args.resume:
+        background.change(automatic=args.resume)
+        started = background.start()
+        result = background.status() or {}
+        return {**result, "state": "measuring in the background"} if started else result
     vectors.THREADS = max(1, args.threads)
-    started, first = time.monotonic(), None
 
-    def show(done: int, total: int, name: str) -> None:
-        nonlocal first
-        first = done - 1 if first is None else first
-        left = (time.monotonic() - started) / (done - first) * (total - done) / 60
-        name = name.encode("ascii", "replace").decode()
-        _progress(f"{done} of {total}, about {left:.0f} min left: {name}")
+    def show(done: int, left: list) -> None:
+        about = vectors.minutes(left) / vectors.THREADS
+        _progress(f"{done} done, {len(left)} left, about {about:.0f} min")
 
-    try:
-        result = vectors.index(
-            args.library, args.folder, args.category, seconds=None, progress=show
-        )
-    except KeyboardInterrupt:
-        sys.exit("\nStopped. What's done is kept. Run the command again to continue.")
+    with background.alone() as mine:
+        if not mine:
+            raise TelescopeError(background.BUSY)
+        # Someone who names no library here still leaves out what they left out before.
+        named = args.library or args.folder or args.category
+        try:
+            result = vectors.index(
+                args.library,
+                args.folder,
+                args.category,
+                () if named else background.settings().only,
+                show,
+            )
+        except KeyboardInterrupt:
+            sys.exit("\nStopped. What's done is kept. Run the command again to continue.")
     if sys.stderr.isatty():
         print(file=sys.stderr)
-    return result
+    return {**result, "search_by_sound": background.status()}
 
 
 def _use_tools(args: argparse.Namespace) -> None:

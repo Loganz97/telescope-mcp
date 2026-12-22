@@ -17,11 +17,15 @@ telescope-mcp status                show what's indexed
 Optional. Read [what it does and which licenses allow it](user-guide.md#search-by-sound) first.
 
 ```
-telescope-mcp setup-sound                       download the model (207 MB)
-telescope-mcp index-by-sound                    index everything. Ctrl+C stops it, and it resumes
+telescope-mcp setup-sound                       download the model (207 MB) and start measuring
+telescope-mcp setup-sound --only NAME           measure only sounds with this in their library or path
+telescope-mcp status                            show the progress
+telescope-mcp index-by-sound --pause            stop measuring in the background
+telescope-mcp index-by-sound --resume           start it again
+telescope-mcp index-by-sound                    measure here and now. Ctrl+C stops it, and it resumes
 telescope-mcp index-by-sound --library NAME     only some libraries (or --folder, --category)
 telescope-mcp index-by-sound --threads 4        use more of the processor
-telescope-mcp setup-sound --remove              delete the model and everything indexed with it
+telescope-mcp setup-sound --remove              delete the model and everything measured with it
 ```
 
 ## Any tool

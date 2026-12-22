@@ -219,15 +219,36 @@ def index_library(
     }
 
 
+def rescan_if_changed() -> bool:
+    """Update the index if files were added, changed or removed. Only reads when nothing was."""
+    with connect() as db:
+        roots = [Path(row["path"]) for row in db.execute("SELECT path FROM roots")]
+        known: dict[str, dict[str, tuple]] = {}
+        for row in db.execute("SELECT root, path, size, mtime FROM sounds"):
+            known.setdefault(row["root"], {})[row["path"]] = (row["size"], row["mtime"])
+    changed = False
+    for root in filter(Path.is_dir, roots):
+        found = {}
+        for entry in _walk(root):
+            stat = entry.stat()
+            found[entry.path] = (stat.st_size, stat.st_mtime_ns)
+        if not found and known.get(str(root)):
+            return False  # more likely a drive that isn't there than a library that was emptied
+        changed = changed or found != known.get(str(root), {})
+    if changed:
+        index_library()
+    return changed
+
+
 def _zips(roots: list[Path]) -> list[str]:
     """Downloaded libraries that are still zipped, which the scan can't see inside."""
     return sorted(str(path) for root in roots for path in root.glob("*.zip"))
 
 
 def status() -> dict[str, Any]:
-    from . import vectors
+    from . import background
 
-    by_sound = vectors.status()
+    by_sound = background.status()
     with connect() as db:
         roots = [Path(row["path"]) for row in db.execute("SELECT path FROM roots")]
         libraries = db.execute(
@@ -409,7 +430,12 @@ def search(
     group_takes: bool = True,
     limit: int = 20,
     offset: int = 0,
+    more_like: list[int] | None = None,
+    less_like: list[int] | None = None,
 ) -> dict[str, Any]:
+    from . import vectors
+
+    more_like, less_like = vectors.marks(more_like, less_like)
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
     clauses, params = filter_sql(library, folder, category, min_seconds, max_seconds)
@@ -463,9 +489,17 @@ def search(
                     vocabulary = _vocabulary(db) if vocabulary is None else vocabulary
                     close = difflib.get_close_matches(word, vocabulary, 1, 0.8)
                     if close and (found := _hits(db, close[0], column)):
-                        notes.append(f'No match for "{word}", so "{close[0]}" was used.')
                         spelling[word] = word = close[0]
                 hits[word] = found
+            guesses: set[str] = set()
+            if spelling and field == "any":
+                spelling, guesses = vectors.checked(spelling)
+            notes += [
+                f'No match for "{old}", so "{new}" was used.' for old, new in spelling.items()
+            ]
+            if guesses:
+                close_words = ", ".join(sorted(guesses))
+                notes.append(f"Sounds tagged with a similar word are listed too: {close_words}.")
             everywhere = set.intersection(*hits.values()) & rows.keys()
             if everywhere:
                 keep = everywhere
@@ -496,9 +530,11 @@ def search(
                 for i in keep:
                     matched = sum(rarity[word] for word in usable if i in hits[word])
                     scores[i] = matched * 1000 + bm25.get(i, 0.0)
-                # The share of the query that each sound's tags cover, from 0 to 1.
-                whole = sum(math.log(1 + total / max(1, len(found))) for found in hits.values())
-                for word in usable:
+                # The share of the query that each sound's tags cover, from 0 to 1. Words that no
+                # sound has don't count.
+                sure = [word for word in usable if word not in guesses]
+                whole = sum(rarity[word] for word in sure)
+                for word in sure:
                     for i in hits[word]:
                         share[i] = share.get(i, 0.0) + rarity[word] / whole
             rows = {i: rows[i] for i in keep}
@@ -506,19 +542,34 @@ def search(
             for i in _hits(db, word, None):
                 rows.pop(i, None)
                 passing.pop(i, None)
+        if judged := {*more_like, *less_like}:
+            # With grouped takes, the user marked the sound that all of its takes stand for.
+            takes = {_take_key(r) for r in db.execute("SELECT * FROM sounds") if r["id"] in judged}
+            for i, row in list(passing.items()):
+                if i in judged or (group_takes and _take_key(row) in takes):
+                    rows.pop(i, None)
+                    del passing[i]
 
     ordered = sorted(rows.values(), key=lambda r: (-scores[r["id"]], r["folder"], r["file_name"]))
     matching = len(ordered)
-    by_sound: dict[int, float | None] | None = None
+    by_sound: dict[int, Any] | None = None
     if query and match == "words" and field == "any":
-        from . import vectors
-
         by_sound, sound_notes = vectors.search(
-            vectors.corrected(query, spelling), passing, [row["id"] for row in ordered], share
+            vectors.corrected(query, spelling),
+            passing,
+            [row["id"] for row in ordered],
+            share,
+            more_like,
+            less_like,
         )
         notes += sound_notes
         if by_sound is not None:
             ordered = [passing[i] for i in by_sound]
+    if by_sound is None and (more_like or less_like):
+        notes.append(
+            "The marked sounds are left out, but they didn't change the order. That needs a words "
+            "search of every field and search by sound."
+        )
     groups: dict[Any, list[sqlite3.Row]] = {}
     for row in ordered:
         groups.setdefault(_take_key(row) if group_takes else row["id"], []).append(row)
@@ -545,13 +596,15 @@ def search(
         if note := next((described[t["id"]] for t in takes if t["id"] in described), None):
             item["heard"] = note
         if by_sound is not None:
-            closeness = by_sound[first["id"]]
-            if closeness is None:
+            fit = by_sound[first["id"]]
+            if fit is None:
                 item["matched_by"] = "tags"
             else:
                 item["matched_by"] = "both" if first["id"] in rows else "sound"
-                item["sound_match"] = round(closeness, 2)
-                item["match_strength"] = vectors.strength(closeness)
+                item["sound_match"] = round(fit.closeness, 2)
+                item["match_strength"] = vectors.strength(fit.closeness)
+                if fit.listen_from is not None:
+                    item["listen_from"] = fit.listen_from
         if len(takes) > 1:
             item["other_takes"] = [
                 {"id": t["id"], "title": t["title"], "seconds": round(t["duration"], 2)}

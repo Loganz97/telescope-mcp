@@ -27,6 +27,7 @@ uv run ruff format .
 | `src/telescope_mcp/similar.py` | Measures sounds and ranks the ones most like a reference |
 | `src/telescope_mcp/vectors.py` | Optional search by sound: runs the model and keeps its vectors |
 | `src/telescope_mcp/sound_model.py` | Downloads, checks and removes that model |
+| `src/telescope_mcp/background.py` | Runs that model on new sounds in a separate, low-priority process |
 | `src/telescope_mcp/shortlists.py` | Saved picks by project |
 | `src/telescope_mcp/compose.py`, `looping.py` | Layers, sequences, fitting to a length and loop joins |
 | `src/telescope_mcp/export.py`, `loudness.py` | Batch export, and BS.1770-4 loudness |

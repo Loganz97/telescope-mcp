@@ -65,7 +65,7 @@ results, your notes are under `heard`.
   `library_name` ("Foundation") and `folder`.
 - An empty query with a filter lists everything that passes the filter.
 
-If sounds are [indexed by sound](#indexing-by-sound), a search with the default `field` and `match`
+With [search by sound](#search-by-sound) set up, a search with the default `field` and `match`
 ranks them by how well they sound like the query, and tags that match move them up. Then:
 
 - `matched_by` is `tags`, `sound` or `both`. Every tag match is still listed, but it can come below
@@ -74,6 +74,9 @@ ranks them by how well they sound like the query, and tags that match move them 
   four of the `strong` matches by sound alone were right, about one in three of the `fair` ones and
   one in twenty of the `weak` ones. Tell the user when a pick matched by sound alone, and check it
   first.
+- `listen_from` appears for sounds over 10 seconds. It's where the best 10-second part starts, in
+  seconds. Pass it to `listen_to_sound` as `start`, or tell the user where to listen.
+  `find_similar_sounds` returns it too.
 - `matching_sounds` counts tag matches, and `matched_by_sound_only` counts the other results.
 - For exact tag searches, set `field`, or set `match` to `contains`. Those read only the text.
 
@@ -91,23 +94,31 @@ search.
   Each call takes about 30 seconds.
 - `match_on: "sound_only"` ignores tags. It can turn up useful sounds from unrelated categories,
   and more misses.
-- When sounds are indexed by sound, that replaces the measurements in the ranking, and `why` starts
-  with a `sound match`. A line in `notes` says when only some of them are.
+- With search by sound, how sounds sound replaces the measurements in the ranking, and `why` starts
+  with a `sound match`. A line in `notes` says when only some of them are measured by sound.
 - Treat the results as candidates. They come from the audio, tags and any listening
   notes. Hear the closest few if you can, and let the user listen.
 
-## Indexing by sound
+## When the user likes some results
 
-`index_by_sound` is optional. It needs a model that the user downloads with a terminal command, and
-the error message has that command if the model is missing. Suggest it when tag searches keep falling
-short. Don't bring it up otherwise.
+Search again with the same options, and pass the ids the user liked in `more_like` and the ones they
+didn't in `less_like`. Both `search_sounds` and `find_similar_sounds` take them. Judged sounds are
+left out, and with search by sound the rest are ranked closer to the liked ones. Nothing is
+remembered between calls, so pass every mark so far each time.
 
-- Before the first call, ask whether the sounds' license allows using them with AI. Ocular Sounds'
-  license doesn't allow training, testing or evaluating AI with its sounds.
-- Index only the libraries, folders or categories the user names.
-- Each call takes about 30 seconds. Call again with the same options until `not_indexed_yet` is 0 or
-  only the files listed as skipped are left. For more than a few hundred sounds, suggest that the
-  user runs `telescope-mcp index-by-sound` in a terminal.
+## Search by sound
+
+This is optional. The user sets it up with a terminal command, which downloads a model.
+
+- When `index_library` returns `optional_next_step`, offer it once, with the command and the license
+  reminder. Otherwise, suggest it only when tag searches keep falling short.
+- Once it's set up, sounds are measured in the background, including new ones. `library_overview`
+  shows how many are measured and waiting and about how long is left. You don't need to wait for it.
+- Before the user adds a library, ask whether its license allows using the sounds with AI. Ocular
+  Sounds' license doesn't allow training, testing or evaluating AI with its sounds. If a library
+  doesn't allow it, call `index_by_sound` with `only` set to the ones that do, or with `action` set
+  to `pause`, before you index the new folder.
+- `index_by_sound` with `action` set to `start` turns measuring back on.
 
 ## Keeping picks
 

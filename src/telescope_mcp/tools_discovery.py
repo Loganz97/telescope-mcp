@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import shortlists, similar, vectors
+from . import background, shortlists, similar, sound_model
 from .app import READ, Sound, tool
 
 INDEX = ToolAnnotations(
@@ -46,6 +46,14 @@ def find_similar_sounds(
         bool, Field(description="Also consider the reference's own numbered takes.")
     ] = False,
     limit: Annotated[int, Field(ge=1, le=30)] = 8,
+    more_like: Annotated[
+        list[int] | None,
+        Field(description="Ids of results the user liked. Pass every one so far, on each call."),
+    ] = None,
+    less_like: Annotated[
+        list[int] | None,
+        Field(description="Ids of results the user didn't like. Pass every one so far too."),
+    ] = None,
 ) -> dict[str, Any]:
     """Find sounds like a given one, such as "more like this, but darker".
 
@@ -57,8 +65,13 @@ def find_similar_sounds(
     The first calls on a library measure the audio for about 30 seconds each. While
     not_measured_yet is above 0, call again with the same options for better matches.
 
-    Sounds indexed with index_by_sound are compared by how they sound instead, which finds closer
-    matches. The measurements still handle steer.
+    When search by sound is set up, sounds are compared by how they sound instead, which finds closer
+    matches. The measurements still handle steer. For a sound over 10 seconds, listen_from is where
+    in the file its closest part starts, in seconds.
+
+    When the user says which results they like or don't, call again with more_like and less_like.
+    Those sounds are left out, and with search by sound the rest are ranked closer to the liked ones
+    and further from the others. Nothing is remembered between calls, so pass all marks so far.
     """
     return similar.find_similar(
         sound,
@@ -71,29 +84,40 @@ def find_similar_sounds(
         max_seconds=max_seconds,
         include_takes=include_takes,
         limit=limit,
+        more_like=more_like,
+        less_like=less_like,
     )
 
 
 @tool(INDEX)
 def index_by_sound(
-    library_name: Annotated[str | None, Field(description='Such as "Foundation".')] = None,
-    folder: Annotated[str | None, Field(description="Part of a folder path.")] = None,
-    category: Annotated[
-        str | None, Field(description="UCS category, CatID or vendor category.")
+    action: Annotated[
+        Literal["start", "pause"],
+        Field(description="start also turns automatic measuring back on. pause lasts until then."),
+    ],
+    only: Annotated[
+        list[str] | None,
+        Field(
+            description="Measure only sounds with one of these in their library name or path. It's "
+            "remembered. An empty list means every sound."
+        ),
     ] = None,
 ) -> dict[str, Any]:
-    """Index sounds by how they sound, so search and similarity work where tags fall short.
+    """Start or pause measuring how sounds sound, which search and similarity then use.
 
-    A finished AI model does this on the user's computer. Nothing is sent out or trained. Some
-    sound licenses don't allow using the sounds with AI, so before the first call, ask the user
-    whether theirs does. Use the filters to index only the sounds they name.
-
-    Each call works for about 30 seconds and keeps its progress. While not_indexed_yet is above 0,
-    call again with the same options. For a whole library, 30 to 60 minutes for 2,800 sounds,
-    suggest that the user runs "telescope-mcp index-by-sound" in a terminal. It's optional: if the
-    model isn't set up, the error has the command for the user to run.
+    Once the user has set this up, new sounds are measured in the background without asking, so
+    this is only for pausing, starting again or choosing which sounds to include. library_overview
+    shows the progress. A finished AI model does the work on the user's computer. Nothing is sent
+    out or trained. Some sound licenses don't allow using the sounds with AI, so ask the user before
+    you include more of them. If the model isn't set up, the error has the command for the user.
     """
-    return vectors.index(library_name, folder, category)
+    sound_model.require()
+    background.change(automatic=action == "start", only=only)
+    started = background.start()
+    result = background.status() or {}
+    if started:
+        result["state"] = "measuring in the background"
+    return result
 
 
 @tool(READ)

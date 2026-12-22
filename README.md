@@ -113,12 +113,12 @@ It runs on your computer, sends nothing out and trains nothing.
 ```
 uv tool install "telescope-mcp[sound] @ git+https://github.com/Loganz97/telescope-mcp"
 telescope-mcp setup-sound
-telescope-mcp index-by-sound
 ```
 
-The packages take about 80 MB and the model 207 MB. Indexing 2,800 sounds takes 30 to 60
-minutes, and you can stop it and continue later. Read [Search by sound](docs/user-guide.md#search-by-sound)
-for how to index only some libraries and how to remove it.
+The packages take about 80 MB and the model 207 MB. Your sounds are then measured in the background,
+which takes 30 to 60 minutes for 2,800 sounds, and new sounds are picked up by themselves. Read
+[Search by sound](docs/user-guide.md#search-by-sound)
+for how to include only some libraries, pause it or remove it.
 
 ## Examples
 

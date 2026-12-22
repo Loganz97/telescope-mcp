@@ -43,9 +43,8 @@ BANDS = 24
 # related sounds far better than the measurements do. Up to about 20 scored higher still on very
 # well-tagged sounds, and 5 to 20 were level once half the tags were dropped or replaced.
 TAG_WEIGHT = 7.0
-# The same next to a distance between vectors, which is smaller and says much more.
-SOUND_TAG_WEIGHT = 1.5
-SOUND_SCALE = SOUND_TAG_WEIGHT / TAG_WEIGHT
+# The distance between vectors is smaller and says much more, so everything else is scaled down.
+SOUND_SCALE = vectors.TAG_GAP / TAG_WEIGHT
 # How far identical listening tags can move a sound up, next to the same tags in its metadata.
 HEARD_WEIGHT = 1.5
 # The same when metadata tags are ignored, next to a measured distance.
@@ -457,8 +456,11 @@ def find_similar(
     max_seconds: float | None = None,
     include_takes: bool = False,
     limit: int = 8,
+    more_like: list[int] | None = None,
+    less_like: list[int] | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
+    more_like, less_like = vectors.marks(more_like, less_like)
     steer = list(dict.fromkeys(steer or []))
     for one, other in OPPOSITES:
         if one in steer and other in steer:
@@ -484,10 +486,14 @@ def find_similar(
     ref_take = library._take_key(reference)
     ref_words = _words(reference)
     ref_ears = ears.get(ref_take, set())
+    path_of = {row["id"]: path for path, row in rows.items()}
+    judged = {library._take_key(rows[path_of[i]]) for i in more_like + less_like}
     scope = [
         path
         for path in wanted
-        if path != ref_path and (include_takes or library._take_key(rows[path]) != ref_take)
+        if path != ref_path
+        and (include_takes or library._take_key(rows[path]) != ref_take)
+        and library._take_key(rows[path]) not in judged
     ]
 
     def likely(path: str) -> tuple:
@@ -502,19 +508,49 @@ def find_similar(
 
     notes: list[str] = []
     try:
-        ref_sound = vectors.vector_for(source)
+        ref_sound = vectors.vectors_for(source)
     except (TelescopeError, OSError) as error:
         ref_sound = None
         notes.append(f"Compared by measurements and tags only. {error}")
-    alike: dict[str, float] = {}
+    alike: dict[str, vectors.Match] = {}
+    # The score that ranks a sound with a vector: its match, moved by the marks, and its text.
+    fitness: dict[str, float] = {}
     if ref_sound is not None:
         made = vectors.stored()
+        by_vector = {
+            path: sound
+            for path, row in rows.items()
+            if (sound := made.get((row["file_name"], row["size"]))) is not None
+        }
+        liked, disliked = (
+            [by_vector[path_of[i]] for i in ids if path_of[i] in by_vector]
+            for ids in (more_like, less_like)
+        )
+        aim = vectors.moved(ref_sound.vectors, liked, disliked)
+        around = None
+        if match_on == "sound_and_tags":
+            around = vectors.space(by_vector, rows)
+        if around:
+            try:
+                ref_text = vectors.text_for(reference)
+            except TelescopeError:
+                ref_text = None
+            ref_place = around.place(vectors.average(ref_sound), ref_text)
         for path in scope:
-            other = made.get((rows[path]["file_name"], rows[path]["size"]))
-            if other is not None:
-                alike[path] = float(other @ ref_sound)
+            if (other := by_vector.get(path)) is not None:
+                alike[path] = vectors.compare(other, ref_sound.vectors)
+                fitness[path] = vectors.compare(other, aim).closeness
+                if around:
+                    fitness[path] += around.alike(ref_place, around.places[path])
+        if uncounted := len(more_like + less_like) - len(liked + disliked):
+            notes.append(vectors.unmeasured(uncounted))
+    elif more_like or less_like:
+        notes.append(
+            "The marked sounds are left out, but they didn't change the order. That needs search "
+            "by sound."
+        )
     # Measure the nearest by sound first, so that they can be shown after one call.
-    nearest = set(sorted(alike, key=alike.get, reverse=True)[:50])
+    nearest = set(sorted(fitness, key=fitness.get, reverse=True)[:50])
     stamps = {path: _stamp(path) for path in rows}
     with _store() as db:
         known = _current(db, stamps)
@@ -592,7 +628,7 @@ def find_similar(
                     extra[i] -= most * worth(ref_ears & words) / worth(ref_ears | words)
         scores = measured + extra
         if alike:
-            by_sound = 1 - np.array([alike.get(path, np.nan) for path in candidates])
+            by_sound = 1 - np.array([fitness.get(path, np.nan) for path in candidates])
             by_sound += SOUND_SCALE * extra + (STEER_WEIGHT * measured if steer else 0)
             scores = _blend(scores, by_sound)
         ranked = sorted(zip(scores.tolist(), candidates, strict=True))
@@ -622,12 +658,16 @@ def find_similar(
                 common,
             ),
         }
-        if takes[0] in alike:
+        if fit := alike.get(takes[0]):
+            parts = fit.listen_from is not None or len(ref_sound.starts) > 1
+            between = " between their closest parts" if parts else ""
             item["why"].insert(
-                len(steer), f"sound match {alike[takes[0]]:.2f}, where 1.00 is identical"
+                len(steer), f"sound match {fit.closeness:.2f}{between}, where 1.00 is identical"
             )
+            if fit.listen_from is not None:
+                item["listen_from"] = fit.listen_from
         elif alike:
-            item["why"].append("not indexed by sound yet, so placed by measurements")
+            item["why"].append("not measured by sound, so placed by simpler measurements")
         if both := sorted(ref_ears & ears.get(library._take_key(row), set())):
             item["why"].append("heard in both: " + ", ".join(both[:5]))
         if len(takes) > 1:
@@ -641,8 +681,8 @@ def find_similar(
         )
     if alike and len(alike) < len(scope):
         notes.append(
-            f"{len(alike)} of {len(scope)} sounds in this search are indexed by sound. The others "
-            "are placed by their measurements. Call index_by_sound to continue."
+            f"{len(alike)} of {len(scope)} sounds in this search are measured by sound. The others "
+            "are placed by simpler measurements. library_overview shows the progress."
         )
     if missing:
         notes.append(

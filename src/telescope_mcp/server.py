@@ -11,6 +11,7 @@ from pydantic import Field
 from . import (
     TelescopeError,
     audio,
+    background,
     config,
     library,
     tools_compose,
@@ -38,7 +39,8 @@ __all__ = [
 def library_overview() -> dict[str, Any]:
     """Show what's indexed: libraries, their folders, UCS categories and Telescope collections.
 
-    Also lists downloaded libraries that are still zipped, since those can't be searched.
+    Also lists downloaded libraries that are still zipped, since those can't be searched. When
+    search by sound is set up, search_by_sound shows how many sounds are measured and waiting.
     """
     return library.status()
 
@@ -56,8 +58,10 @@ def index_library(
 
     With no arguments it rescans every indexed folder. The first time, it picks up the folders set
     in Telescope. Call it after the user adds sounds, unzips a library or reconnects a drive.
+
+    If the result has optional_next_step, offer it to the user once, with the license reminder.
     """
-    return library.index_library(add_folder, remove_folder)
+    return background.after_indexing(library.index_library(add_folder, remove_folder))
 
 
 @tool(READ)
@@ -88,14 +92,27 @@ def search_sounds(
     ] = True,
     limit: Annotated[int, Field(ge=1, le=100)] = 20,
     offset: Annotated[int, Field(ge=0)] = 0,
+    more_like: Annotated[
+        list[int] | None,
+        Field(description="Ids of results the user liked. Pass every one so far, on each call."),
+    ] = None,
+    less_like: Annotated[
+        list[int] | None,
+        Field(description="Ids of results the user didn't like. Pass every one so far too."),
+    ] = None,
 ) -> dict[str, Any]:
     """Find sounds by description, category, folder or length. Best matches come first.
 
-    When sounds are indexed with index_by_sound, a words search ranks by how well each one sounds
+    When search by sound is set up, a words search ranks by how well each one sounds
     like the query, with a bonus for tags. matched_by says whether a result fits by its tags, by its
     sound or both. sound_match and match_strength say how closely it sounds like the query. Treat
-    weak matches by sound alone as guesses. A search of one field, or with another match, reads
+    weak matches by sound alone as guesses. For a sound over 10 seconds, listen_from is where in the
+    file the best match starts, in seconds. A search of one field, or with another match, reads
     only the text.
+
+    When the user says which results they like or don't, search again with more_like and less_like.
+    Those sounds are left out, and with search by sound the rest are ranked closer to the liked ones
+    and further from the others. Nothing is remembered between calls, so pass all marks so far.
     """
     return library.search(
         query,
@@ -110,6 +127,8 @@ def search_sounds(
         group_takes=group_takes,
         limit=limit,
         offset=offset,
+        more_like=more_like,
+        less_like=less_like,
     )
 
 

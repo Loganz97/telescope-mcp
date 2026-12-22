@@ -61,13 +61,15 @@ measurements. With it, a model on your computer also compares how sounds sound:
   also finds sounds whose tags don't mention what you asked for. Each result says whether it matched
   by its tags, its sound or both.
 - "Find more like this one" gives closer matches.
+- Tell your assistant which results you like and which you don't. It searches again, closer to the
+  ones you like. Nothing is learned or saved from that.
 
 The model is LAION's larger_clap_general. It's already finished: your sounds don't train it, and
 nothing leaves your computer.
 
 **Check your license first.** Ocular Sounds' license doesn't allow using its sounds to train, test or
 evaluate AI, and other companies have similar rules. If you aren't sure that yours allows this, ask
-the company that sold them. You can index only the libraries that do.
+the company that sold them. You can include only the libraries that do.
 
 1. Install telescope-mcp again with the extra packages, about 80 MB. Close your assistant first.
 
@@ -75,32 +77,37 @@ the company that sold them. You can index only the libraries that do.
    uv tool install "telescope-mcp[sound] @ git+https://github.com/Loganz97/telescope-mcp"
    ```
 
-2. Download the model, 207 MB. If the download stops, run the command again and it continues.
+2. Download the model, 207 MB. If the download stops, run the command again and it continues. To
+   include only some of your sounds, name them with `--only`.
 
    ```
    telescope-mcp setup-sound
+   telescope-mcp setup-sound --only "My Recordings"
    ```
 
-3. Index your sounds. This takes 30 to 60 minutes for 2,800 sounds, using one processor thread. You
-   can press Ctrl+C and run it again later. Every finished sound is kept.
+Your sounds are then measured in the background, at low priority on one processor thread. That takes
+30 to 60 minutes for 2,800 sounds. You can search the whole time, and more sounds are found as it
+goes on. Every finished sound is kept, so it continues later if it's interrupted.
 
-   ```
-   telescope-mcp index-by-sound
-   telescope-mcp index-by-sound --library "My Recordings"
-   ```
+After that, it keeps itself up to date. When your assistant starts, it looks for sounds that you
+added, changed or removed in your indexed folders and measures the new ones. Moved files don't need
+it again. Ask your assistant "how far along is search by sound?" or run `telescope-mcp status` to
+see the progress.
 
-You can also ask your assistant to "index this folder by sound." It works in steps of about 30
-seconds, so use the terminal for a whole library. Run it again after you add sounds. Moved files
-don't need it.
+To pause it, ask your assistant or run `telescope-mcp index-by-sound --pause`. It stays paused until
+you ask to start it again or run `telescope-mcp index-by-sound --resume`. **Pause it before you add a
+library whose license doesn't allow this**, or use `--only`.
 
 The model takes up to about 500 MB of memory while it works, and it's let go after five idle
 minutes. On a Mac, its packages need Apple silicon and macOS 14 or later.
 
 It isn't always right. It can miss a sound, and it can find a match for words that don't describe
-a sound at all. Files over 10 seconds are judged from up to three 10-second parts.
+a sound at all. Files over 10 seconds are judged by their best 10-second part, so a short event in a
+long recording can be found, and the assistant can tell you where it is. Beyond 4 minutes, only 24
+parts spread over the file are checked.
 
-To turn it off and delete the model and everything indexed with it, close your assistant and run
-`telescope-mcp setup-sound --remove`. Your sounds aren't touched.
+To remove it, close your assistant and run `telescope-mcp setup-sound --remove`. That deletes the
+model and everything measured with it. Your sounds aren't touched.
 
 ## Edit a sound
 
