@@ -78,8 +78,8 @@ terminal.
 
 ## How it finds your sounds
 
-**It doesn't matter where Telescope is installed.** The server finds it by itself. It reads the
-list of folders you've added there, so in most cases you don't have to point it at anything.
+**You don't have to say where Telescope is installed.** The server reads the list of folders you've
+added in the app, so in most cases you don't have to point it at anything.
 
 | Your setup | What to do |
 | --- | --- |
@@ -90,6 +90,9 @@ list of folders you've added there, so in most cases you don't have to point it 
 
 The server only looks in Telescope's folders and the ones you name. It doesn't search the rest of
 your computer. After the first time, it remembers your folders in every new chat.
+
+To use Telescope's own effects on Windows, the server also has to find `Telescope.exe`. It checks
+the usual places. If it can't find the app, open Telescope and ask again.
 
 ## Examples
 
@@ -189,6 +192,7 @@ Night scene v01/
 | --- | --- |
 | **Find** | `search_sounds`, `find_similar_sounds`, `get_sound`, `analyze_sound`, `play_sound` |
 | **Edit** | `edit_sound` (trim, fades, reverse, normalize, speed, distance), `make_variations` |
+| **Edit with Telescope** | `use_telescope_tools` (Distance, Variation, Normalize, Fade In, Fade Out), on Windows |
 | **Build** | `layer_sounds`, `build_sequence`, `fit_to_length` |
 | **Deliver** | `export_sounds`, `edit_cue_sheet`, `export_timeline` |
 | **Listen** | `listen_to_sound`, for models that take audio |

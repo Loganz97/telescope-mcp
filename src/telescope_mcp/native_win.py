@@ -437,8 +437,7 @@ class Session:
         self.lock.acquire()
         try:
             self.work.mkdir(parents=True, exist_ok=True)
-            for old in self.work.iterdir():
-                old.unlink(missing_ok=True)
+            self._clear()
             env = _profile(self.home / "profile", self.work)
             name = f"telescope-mcp-{uuid.uuid4().hex[:8]}"
             self.desktop = user32.CreateDesktopW(name, None, None, 0, 0x10000000, None)
@@ -479,6 +478,7 @@ class Session:
             if not ok:
                 raise value
             self.freeze()
+            self._clear()  # the edits are undone, so the app is finished with its copies
         except BaseException:
             self.close()  # start clean next time
             raise
@@ -486,6 +486,13 @@ class Session:
         self.idle.daemon = True
         self.idle.start()
         return value
+
+    def _clear(self) -> None:
+        """Delete the copies of sounds that we and the app made in our own folders."""
+        temp = self.home / "profile" / "Documents" / "Telescope" / "Temp"
+        for old in [*self.work.glob("*"), *temp.glob("telescope_edit_*.wav")]:
+            with contextlib.suppress(OSError):
+                old.unlink()
 
     def _close_if_idle(self) -> None:
         with Session.in_use:
@@ -533,6 +540,7 @@ class Session:
             kernel32.WaitForSingleObject(self.process, 5000)
             kernel32.CloseHandle(self.process)
             self.process = 0
+            self._clear()
         if self.desktop:
             user32.CloseDesktop(self.desktop)
             self.desktop = 0
