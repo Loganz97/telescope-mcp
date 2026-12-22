@@ -115,19 +115,33 @@ def _start(graph: Any, components: np.ndarray, rng: np.random.Generator) -> np.n
     return flat + rng.normal(scale=1e-3, size=flat.shape)
 
 
-def layout(vectors: np.ndarray, epochs: int | None = None) -> np.ndarray:
-    """A position on the map for each vector. The same vectors always give the same map."""
+def layout(vectors: np.ndarray, before: np.ndarray | None = None) -> np.ndarray:
+    """A position on the map for each vector. The same vectors always give the same map.
+
+    `before` holds each sound's place on the last map, with NaN for a new sound. Known sounds then
+    stay roughly where they were. If most sounds are new, the map is laid out afresh.
+    """
     total = len(vectors)
+    known = np.zeros(total, dtype=bool) if before is None else np.isfinite(before).all(axis=1)
+    if known.any() and known.all():
+        return before.astype(np.float32)
+    steady = total >= 3 and known.sum() * 2 >= total
     if total < 3:
         return np.array([[-1.0, 0.0], [1.0, 0.0]], dtype=np.float32)[:total]
     components = principal_components(vectors)
     rng = np.random.default_rng(SEED)
     graph = _fuzzy_edges(*nearest(components, NEIGHBORS))
-    points = _start(graph, components, rng).astype(np.float32)
+    if steady:
+        points = _settle(components, before, known, rng)
+    else:
+        points = _start(graph, components, rng)
+    points = points.astype(np.float32)
     edges = graph.tocoo()
     heads, tails = edges.row.astype(np.int64), edges.col.astype(np.int64)
     chance = (edges.data / edges.data.max()).astype(np.float32)
-    epochs = epochs or (500 if total <= MAX_TREE else 200)
+    epochs, rate = (500 if total <= MAX_TREE else 200), RATE
+    if steady:
+        epochs, rate = epochs // 5, rate / 10
     for epoch in range(epochs):
         chosen = rng.random(len(chance), dtype=np.float32) < chance
         head, tail = heads[chosen], tails[chosen]
@@ -143,8 +157,23 @@ def layout(vectors: np.ndarray, epochs: int | None = None) -> np.ndarray:
         square = (step**2).sum(axis=1)
         push = 2 * B / ((0.001 + square) * (1 + A * square**B))
         moves += _summed(head, np.clip(step * push[:, None], -4, 4), total)
-        points += (RATE * (1 - epoch / epochs) * moves).astype(np.float32)
-    return _level(points)
+        points += (rate * (1 - epoch / epochs) * moves).astype(np.float32)
+    return points if steady else _level(points)
+
+
+def _settle(
+    components: np.ndarray, before: np.ndarray, known: np.ndarray, rng: np.random.Generator
+) -> np.ndarray:
+    """The last map, with each new sound beside the known sound most like it."""
+    points = np.array(before, dtype=np.float64)
+    old, new = np.flatnonzero(known), np.flatnonzero(~known)
+    squares = (components[old] ** 2).sum(axis=1)
+    for start in range(0, len(new), 1024):
+        rows = new[start : start + 1024]
+        closest = (squares - 2 * components[rows] @ components[old].T).argmin(axis=1)
+        points[rows] = points[old[closest]]
+    points[new] += rng.normal(scale=0.1, size=(len(new), 2))
+    return points
 
 
 def _summed(rows: np.ndarray, steps: np.ndarray, total: int) -> np.ndarray:
@@ -189,6 +218,40 @@ def _by_size(groups: np.ndarray) -> np.ndarray:
     rank = np.empty(len(sizes), dtype=int)
     rank[np.lexsort((first, -sizes))] = np.arange(len(sizes))
     return rank[member]
+
+
+HUES = 8
+
+
+def color_groups(
+    points: np.ndarray, member: np.ndarray, before: list[int | None] | None = None
+) -> list[int]:
+    """One of a few hues for each group, different from its neighbors on the map where possible.
+
+    `before` holds the hue each sound had on the last map. A group keeps the one most of its sounds
+    had, unless a larger neighbor has it now.
+    """
+    count = int(member.max(initial=-1)) + 1
+    touching = np.zeros((count, count), dtype=int)
+    order, _ = nearest(np.asarray(points, dtype=np.float32), NEIGHBORS)
+    np.add.at(touching, (np.repeat(member, order.shape[1]), member[order].ravel()), 1)
+    touching += touching.T
+    # A stray sound or two inside another group doesn't make them neighbors.
+    sizes = np.bincount(member, minlength=count)
+    touching[touching < np.minimum.outer(sizes, sizes)] = 0
+    had = [Counter() for _ in range(count)]
+    for index, hue in zip(member, before or [], strict=False):
+        if hue is not None:
+            had[index][hue] += 1
+    hues: list[int] = []
+    for index in range(count):
+        clash = [
+            sum(touching[index, o] for o, h in enumerate(hues) if h == hue) for hue in range(HUES)
+        ]
+        hues.append(
+            min(range(HUES), key=lambda hue: (clash[hue], -had[index][hue], hues.count(hue), hue))
+        )
+    return hues
 
 
 # Naming groups
@@ -281,17 +344,23 @@ def build_page(
     vectors: np.ndarray,
     look: Look = "atlas",
     beside: Path | None = None,
-) -> tuple[str, list[dict[str, Any]]]:
-    """The whole map as one HTML document, and its groups.
+    places: dict[tuple, list] | None = None,
+) -> tuple[str, list[dict[str, Any]], dict[tuple, list]]:
+    """The whole map as one HTML document, its groups, and where each sound went.
 
     Sounds are rows of the index. Files under `beside` get relative links, so a folder that holds
-    both the page and its sounds can be moved.
+    both the page and its sounds can be moved. `places` is what the last map returned, and keeps
+    this one steady.
     """
-    points = layout(vectors)
+    vectors = np.asarray(vectors, dtype=np.float32)
+    keys = _keys(sounds, vectors)
+    last = [(places or {}).get(key, (math.nan, math.nan, None)) for key in keys]
+    points = layout(vectors, np.array([place[:2] for place in last]))
     broad, fine = group(vectors)
+    hues = color_groups(points, broad, [place[2] for place in last])
     groups, parts = name_groups(sounds, broad), name_groups(sounds, fine)
-    near, _ = nearest(np.asarray(vectors, dtype=np.float32), LINKS)
-    places = [_address(sound["path"], beside) for sound in sounds]
+    near, _ = nearest(vectors, LINKS)
+    homes = [_address(sound["path"], beside) for sound in sounds]
     data = {
         "look": look,
         "id": [sound["id"] for sound in sounds],
@@ -303,17 +372,63 @@ def build_page(
         "words": [
             " ".join(sound.get(name) or "" for name in library.TEXT_COLUMNS) for sound in sounds
         ],
-        "home": _column([folder for folder, _ in places]),
-        "file": [name for _, name in places],
+        "home": _column([folder for folder, _ in homes]),
+        "file": [name for _, name in homes],
         "x": [round(float(x), 3) for x in points[:, 0]],
         "y": [round(float(y), 3) for y in points[:, 1]],
         "group": broad.tolist(),
         "part": fine.tolist(),
         "groups": [[item["name"], item["sounds_with_the_word"]] for item in groups],
+        "hue": hues,
         "parts": [item["name"] for item in parts],
         "near": near.tolist(),
     }
-    return render(data), groups
+    now = {
+        key: [round(float(x), 4), round(float(y), 4), hues[index]]
+        for key, (x, y), index in zip(keys, points, broad, strict=True)
+    }
+    return render(data), groups, now
+
+
+def _keys(sounds: list[dict[str, Any]], vectors: np.ndarray) -> list[tuple]:
+    """What tells a sound apart between maps. A name and size survive a rescan or a moved folder.
+
+    The mark changes with the vector, so sounds measured in a new way get new places. The number
+    keeps copies of one file apart.
+    """
+    seen: Counter[tuple] = Counter()
+    keys = []
+    for sound, vector in zip(sounds, vectors, strict=True):
+        mark = hashlib.blake2b(vector.tobytes(), digest_size=6).hexdigest()
+        key = (sound["file_name"], sound.get("size"), mark)
+        keys.append((*key, seen[key]))
+        seen[key] += 1
+    return keys
+
+
+def _places_file() -> Path:
+    return config.data_dir() / "sound-map-places.json"
+
+
+def load_places() -> dict[tuple, list]:
+    """Where each sound was on the last map. A missing or damaged file means a fresh layout."""
+    try:
+        rows = json.loads(_places_file().read_text(encoding="utf-8"))["places"]
+        places = {
+            (name, size, mark, copy): [x, y, hue] for name, size, mark, copy, x, y, hue in rows
+        }
+        for x, y, hue in places.values():
+            if not (abs(x) < 1e6 and abs(y) < 1e6 and hue in range(HUES)):
+                return {}
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return {}
+    return places
+
+
+def _save(path: Path, text: str) -> None:
+    draft = path.with_suffix(".tmp")
+    draft.write_text(text, encoding="utf-8", errors="replace", newline="\n")
+    draft.replace(path)
 
 
 def _category(sound: dict[str, Any]) -> str:
@@ -362,11 +477,13 @@ def show(look: Look = "atlas", open_page: bool = True) -> dict[str, Any]:
     kept = [index for index, sound in enumerate(ids) if sound in rows]
     if not kept:
         return {"sounds_on_map": 0, "message": TURN_ON}
-    page, groups = build_page([rows[ids[i]] for i in kept], np.asarray(vectors)[kept], look)
+    page, groups, places = build_page(
+        [rows[ids[i]] for i in kept], np.asarray(vectors)[kept], look, places=load_places()
+    )
     path = config.data_dir() / "sound-map.html"
-    draft = path.with_suffix(".tmp")
-    draft.write_text(page, encoding="utf-8", newline="\n")
-    draft.replace(path)
+    _save(path, page)
+    # JSON's escapes keep half of a surrogate pair in a file name, so its key still matches.
+    _save(_places_file(), json.dumps({"places": [[*key, *at] for key, at in places.items()]}))
     result: dict[str, Any] = {
         "path": str(path),
         "sounds_on_map": len(kept),

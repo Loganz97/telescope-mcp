@@ -57,6 +57,59 @@ def test_tiny_and_identical_sets_still_get_a_map(total):
         assert len(broad) == len(fine) == total
 
 
+def test_new_sounds_leave_the_rest_of_the_map_where_it_was(tmp_path):
+    vectors = clusters(12, 30)
+    is_new = np.arange(len(vectors)) % 9 == 0
+    before = np.full((len(vectors), 2), np.nan)
+    before[~is_new] = soundmap.layout(vectors[~is_new])
+    after = soundmap.layout(vectors, before)
+    moved = np.linalg.norm(after - before, axis=1)[~is_new]
+    assert np.quantile(moved, 0.9) < 0.05 * np.ptp(before[~is_new], axis=0).max()
+    assert kept_neighbors(vectors, after) > kept_neighbors(vectors, soundmap.layout(vectors)) - 0.05
+    assert np.array_equal(
+        soundmap.layout(vectors[~is_new], before[~is_new]), before[~is_new].astype(np.float32)
+    )
+
+
+def test_places_survive_a_new_index_and_a_moved_folder(tmp_path, measured):
+    folder = tmp_path / "Sounds"
+    for number in range(12):
+        write_wav(folder / f"{number}.wav", tone(0.1 + number / 100))
+    library.index_library(str(folder))
+    soundmap.show(open_page=False)
+    first = soundmap.load_places()
+    folder.rename(tmp_path / "Moved")
+    library.index_library(remove_folder=str(folder))
+    library.index_library(str(tmp_path / "Moved"))
+    soundmap.show(open_page=False)
+    assert len(first) == 12 and soundmap.load_places() == first
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "", "[]", '{"places": 3}', '{"places": [["a.wav", 1]]}', '{"places": [[[], 1, "m", 0, 1, 1, 1]]}',
+        '{"places": [["a.wav", 1, "m", 0, NaN, 1, 1]]}', '{"places": [["a.wav", 1, "m", 0, 1, 1, 99]]}',
+        '{"places": [["a.wav", 1, "m", 0, "x", 1, 1]]}',
+    ],
+)  # fmt: skip
+def test_a_damaged_places_file_means_a_fresh_map(sounds, measured, damage):
+    soundmap.show(open_page=False)
+    fresh = soundmap.load_places()
+    soundmap._places_file().write_text(damage, encoding="utf-8")
+    assert soundmap.load_places() == {}
+    soundmap.show(open_page=False)
+    assert soundmap.load_places() == fresh
+
+
+def test_groups_keep_their_color_unless_a_neighbor_has_it():
+    points = np.repeat(np.arange(4.0), 30)[:, None] * [100, 0] + clusters(1, 120)[:, :2]
+    member = np.repeat(np.arange(4), 30)
+    assert soundmap.color_groups(points, member, [5] * 30 + [2] * 90) == [5, 2, 2, 2]
+    together = soundmap.color_groups(clusters(1, 120)[:, :2], member, [5] * 120)
+    assert together[0] == 5 and len(set(together)) == 4
+
+
 def test_groups_are_named_only_with_words_most_of_the_library_lacks():
     sounds = [{"keywords": f"Stock, Rain, take {i}"} for i in range(6)]
     sounds += [{"keywords": f"Stock, only {i}"} for i in range(6)]

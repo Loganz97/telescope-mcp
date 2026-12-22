@@ -75,6 +75,7 @@ canvas:focus-visible { outline-offset: -3px }
   opacity: 0; visibility: hidden; transform: scale(.94); transform-origin: var(--from);
   transition: transform .17s var(--ease), opacity .12s var(--ease), visibility 0s .17s;
 }
+.menu, #tree, #near ul { scrollbar-width: thin; scrollbar-color: var(--edge) transparent }
 .menu.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s }
 .menu h2 { font-size: 13px; font-weight: 600; margin-bottom: 4px }
 .menu fieldset { border: 0; padding: 0; margin-bottom: 12px }
@@ -302,7 +303,8 @@ function readColors() {
 
 // Territories: where each group is the most common one, outlined from how densely its sounds sit.
 
-let lands = [], hueOf = D.groups.map((_, g) => g % 8), spots = [], partSpots = [];
+const hueOf = D.hue;
+let lands = [], spots = [], partSpots = [];
 function survey() {
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
   for (let i = 0; i < N; i++) {
@@ -329,23 +331,6 @@ function survey() {
       else if (field[p] > second[p]) second[p] = field[p];
     }
     return field;
-  });
-  const beside = members.map(() => new Map());
-  for (let p = 0; p < w * h - w - 3; p++) for (const q of [p + 3, p + w * 3]) {
-    if (q < w * h && owner[p] >= 0 && owner[q] >= 0 && owner[p] !== owner[q] && best[p] > .5 && best[q] > .5) {
-      beside[owner[p]].set(owner[q], 1); beside[owner[q]].set(owner[p], 1);
-    }
-  }
-  const uses = new Array(8).fill(0);
-  hueOf = new Array(members.length).fill(-1);
-  members.forEach((_, g) => {
-    const near = new Set([...beside[g].keys()].map(o => hueOf[o]));
-    let choice = 0, cost = Infinity;
-    for (let c = 0; c < 8; c++) {
-      const price = (near.has(c) ? 1000 : 0) + uses[c];
-      if (price < cost) { cost = price; choice = c; }
-    }
-    hueOf[g] = choice; uses[choice]++;
   });
   lands = fields.map((field, g) => {
     const shape = new Float32Array(w * h);
@@ -450,7 +435,7 @@ let W = 0, H = 0, fitted = 1, roamed = false, frame = 0, last = 0;
 const wake = () => { frame ||= requestAnimationFrame(tick); };
 function fit(list, now) {
   const all = !list;
-  const pad = PADS ? [HEAD, 0, 0, 0] : ATLAS ? [64, 40, 56, 40] : [56, 32, 56, 32];
+  const pad = PADS ? [HEAD, 0, 0, 0] : ATLAS ? [W > 860 ? 84 : 132, 48, 72, 48] : [56, 32, 56, 32];
   if (PADS && all) Object.assign(goal, { k: 1, x: 0, y: 0 });
   else {
     list ||= [...Array(N).keys()];
@@ -499,12 +484,22 @@ function resize() {
   if (!box.width || !box.height) return;
   if (box.width === W && box.height === H && canvas.width === Math.round(W * ratio)) return;
   W = box.width; H = box.height;
+  measureCovers();
   canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio);
   if (PADS) stack(W, H);
   if (!roamed || PADS) fit(null, true); else wake();
 }
 
 // Drawing
+
+function measureCovers() {
+  // Panels that float over the map, so names don't end up half under them.
+  const stage = $("stage").getBoundingClientRect();
+  covers = PADS ? [] : (ATLAS ? ["find", "tools", "card", "picks"] : ["tools", "picks"]).map(id => {
+    const b = $(id).getBoundingClientRect();
+    return { left: b.left - stage.left, right: b.right - stage.left, top: b.top - stage.top, bottom: b.bottom - stage.top };
+  });
+}
 
 const SANS = getComputedStyle(document.body).fontFamily, PLACE = getComputedStyle(document.documentElement).getPropertyValue("--place");
 const widths = new Map();
@@ -520,18 +515,23 @@ function clip(font, text, room) {
   while (low < high) { const mid = (low + high + 1) >> 1; if (measure(font, text.slice(0, mid) + "…") <= room) low = mid; else high = mid - 1; }
   return low > 1 ? text.slice(0, low).trimEnd() + "…" : "";
 }
-let boxes = [];
-function write(font, text, x, y, color, { align = "center", halo = C.field, force = false, tries = [0] } = {}) {
-  const width = measure(font, text), left = align === "center" ? x - width / 2 : x;
-  if (left + width < 0 || left > W || y < -30 || y > H + 30) return;
-  const free = tries.map(by => [left - 5, y + by - 10, left + width + 5, y + by + 10])
-    .find(box => force || !boxes.some(b => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1]));
-  if (!free) return;
-  boxes.push(free);
-  y = free[1] + 10;
+const tall = font => parseFloat(font.match(/[\d.]+px/)[0]) * 1.3;
+let boxes = [], named = [], covers = [];
+function write(font, text, x, y, color, { align = "center", halo = C.field, force = false, tries = [0], room = [3, 1] } = {}) {
+  // Draw a line of text unless it would touch one that's already there. Returns the box it took.
+  const width = measure(font, text), half = tall(font) / 2;
+  let left = align === "center" ? x - width / 2 : x;
+  if (x < 0 || x > W || y < -half || y > H + half) return;
+  if (align === "center") left = Math.max(10, Math.min(W - width - 10, left));
+  const box = tries.map(by => ({ left, right: left + width, top: y + by - half, bottom: y + by + half, text }))
+    .find(box => force || !boxes.some(b => b.left < box.right + room[0] && b.right > box.left - room[0] && b.top < box.bottom + room[1] && b.bottom > box.top - room[1]));
+  if (!box) return;
+  boxes.push(box);
+  y = box.top + half;
   pen.font = font; pen.textAlign = "left"; pen.textBaseline = "middle";
   if (halo) { pen.strokeStyle = halo; pen.lineWidth = 3.5; pen.lineJoin = "round"; pen.strokeText(text, left, y); }
   pen.fillStyle = color; pen.fillText(text, left, y);
+  return box;
 }
 const radius = () => Math.max(2.2, Math.min(9, 3.4 * Math.sqrt(1000 / Math.max(N, 400)) ** .7 * (cam.k / fitted) ** .45));
 const sx = i => X[i] * cam.k + cam.x, sy = i => Y[i] * cam.k + cam.y;
@@ -541,7 +541,7 @@ function draw() {
   const ratio = canvas.width / W;
   pen.setTransform(ratio, 0, 0, ratio, 0, 0);
   pen.globalAlpha = 1; pen.fillStyle = C.field; pen.fillRect(0, 0, W, H);
-  boxes = [];
+  boxes = [...covers]; named = [];
   if (PADS) drawPads(); else drawMap(ratio);
   if (outline) {
     pen.beginPath(); outline.forEach(([x, y]) => pen.lineTo(x, y)); pen.closePath();
@@ -587,11 +587,7 @@ function drawMap(ratio) {
   pen.globalAlpha = DESK && marked >= 0 ? .85 : 1;
   for (const [color, path] of paths) { pen.fillStyle = color; pen.fill(path); }
   pen.globalAlpha = 1;
-  near.forEach((j, k) => {
-    const x = sx(j), y = sy(j);
-    ring(x, y, r + 2.5, C.ink, 1.5);
-    if (seen(x, y, 0)) write(`600 11px ${SANS}`, String(k + 1), x + r + 10, y - r - 5, C.ink);
-  });
+  for (const j of near) ring(sx(j), sy(j), r + 2.5, C.ink, 1.5);
   for (const i of picked) if (seen(sx(i), sy(i), 20)) tag(sx(i), sy(i), r);
   if (hover >= 0) ring(sx(hover), sy(hover), r + 3, C.ink, 2);
   if (current >= 0) {
@@ -602,18 +598,29 @@ function drawMap(ratio) {
       pen.strokeStyle = C.play; pen.lineWidth = 3; pen.beginPath();
       pen.arc(x, y, r + 9, -Math.PI / 2, -Math.PI / 2 + progress() * 2 * Math.PI); pen.stroke();
     }
-    write(`600 13px ${SANS}`, clip(`600 13px ${SANS}`, D.title[current], 260), x, y + r + 21, C.ink, { force: true });
   }
-  // Names: broad groups from afar, finer ones up close, then single sounds.
-  const depth = cam.k / fitted;
-  const groupFont = ATLAS ? `italic ${depth < 1.8 ? 19 : 22}px ${PLACE}` : `600 13px ${SANS}`;
+  // Text goes on last, most wanted first, and anything that would overlap waits for more zoom.
+  const bold = `600 13px ${SANS}`, depth = cam.k / fitted;
+  if (current >= 0) {
+    const title = clip(bold, D.title[current], 260), half = measure(bold, title) / 2 + r, x = sx(current), y = sy(current), by = r + 21;
+    // The title goes below its sound, or above when that hides fewer of the matches.
+    const hides = side => near.filter(j => Math.abs(sx(j) - x) < half && Math.abs(sy(j) - y - side) < r + 10).length;
+    write(bold, title, x, y + (hides(-by) < hides(by) ? -by : by), C.ink, { force: true });
+  }
+  near.forEach((j, k) => {
+    for (const [right, down] of [[1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1.7], [0, 1.7]])
+      if (write(`600 11px ${SANS}`, String(k + 1), sx(j) + right * (r + 7), sy(j) + down * (r + 6), C.ink)) break;
+  });
+  const wide = Math.max(0, Math.min(1, (depth - 1) / 1.5));
+  const groupFont = ATLAS ? `italic ${(18 + 4 * wide).toFixed(1)}px ${PLACE}` : bold;
   members.forEach((list, g) => {
     if (!D.groups[g][0] || !list.some(i => lit[i])) return;
-    write(groupFont, D.groups[g][0], spots[g][0] * cam.k + cam.x, spots[g][1] * cam.k + cam.y, C.ink, { halo: ATLAS ? C.land[hueOf[g]] : C.field, tries: [0, 16, -16, 30, -30] });
+    const box = write(groupFont, D.groups[g][0], spots[g][0] * cam.k + cam.x, spots[g][1] * cam.k + cam.y, C.ink, { halo: ATLAS ? C.land[hueOf[g]] : C.field, tries: [0, 14, -14], room: [14, 5] });
+    if (box) named.push([g, box]);
   });
   if (depth > 1.7) partOf.forEach((list, p) => {
     if (list.length < 3 || !D.parts[p] || D.parts[p] === D.groups[D.group[list[0]]][0] || !list.some(i => lit[i])) return;
-    write(`${ATLAS ? "italic 15px " + PLACE : "12px " + SANS}`, D.parts[p], partSpots[p][0] * cam.k + cam.x, partSpots[p][1] * cam.k + cam.y - r - 9, C.dim, { halo: ATLAS ? C.land[hueOf[D.group[list[0]]]] : C.field });
+    write(ATLAS ? `italic 15px ${PLACE}` : `12px ${SANS}`, D.parts[p], partSpots[p][0] * cam.k + cam.x, partSpots[p][1] * cam.k + cam.y - r - 9, C.dim, { halo: ATLAS ? C.land[hueOf[D.group[list[0]]]] : C.field, room: [10, 3] });
   });
   const crowd = N / (depth * depth);
   if (crowd < 160 || litCount <= 40) for (let i = 0; i < N; i++) {
@@ -932,8 +939,8 @@ function groupAt(x, y) {
     const left = b.x * cam.k + cam.x, top = (b.y + HEAD) * cam.k + cam.y;
     return x > left && x < left + b.w * cam.k && y > top - HEAD && y < top;
   });
-  return spots.findIndex(([gx, gy], g) => D.groups[g][0]
-    && Math.abs(gy * cam.k + cam.y - y) < 13 && Math.abs(gx * cam.k + cam.x - x) < measure(ATLAS ? `italic 19px ${PLACE}` : `600 13px ${SANS}`, D.groups[g][0]) / 2 + 5);
+  const hit = named.find(([, b]) => x > b.left - 4 && x < b.right + 4 && y > b.top && y < b.bottom);
+  return hit ? hit[0] : -1;
 }
 function point(i, x, y) {
   hover = i;
@@ -1119,6 +1126,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { re
 $("mode").hidden = !PADS; $("lasso").hidden = PADS; $("tree").hidden = !DESK;
 readColors(); survey(); buildFilters(); showCard(); showPicks(); search();
 new ResizeObserver(resize).observe($("stage"));
+const panels = new ResizeObserver(() => { measureCovers(); wake(); });
+for (const id of ["find", "tools", "card", "picks"]) panels.observe($(id));
 resize();
 </script>
 </body>
