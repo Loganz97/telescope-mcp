@@ -16,11 +16,12 @@ from . import (
     tools_compose,
     tools_delivery,
     tools_discovery,
+    tools_timeline,
 )
 from .app import CREATE, READ, OutputFolder, OutputName, Sound, mcp, tool
 
 # The tools_ modules register their tools when they're imported.
-__all__ = ["mcp", "tools_compose", "tools_delivery", "tools_discovery"]
+__all__ = ["mcp", "tools_compose", "tools_delivery", "tools_discovery", "tools_timeline"]
 
 
 @tool(READ)

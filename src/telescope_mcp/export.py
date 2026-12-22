@@ -229,11 +229,24 @@ def measure(job: Job, operations: list[audio.Operation], mix: Channels) -> dict[
     return result
 
 
+def file_values(block: np.ndarray, depth: int | str, random: np.random.Generator) -> np.ndarray:
+    """A block shaped (channels, samples), as the frames to write at this bit depth."""
+    scale = {16: 1 << 15, 24: 1 << 23}.get(depth)
+    if not scale:
+        return block.T
+    values = block.T.astype(np.float64) * scale
+    if depth == 16:  # triangular dither, one step each way
+        values += random.random(values.shape) - random.random(values.shape)
+    values = np.clip(np.rint(values), -scale, scale - 1)
+    if depth == 16:
+        return values.astype(np.int16)
+    return values.astype(np.int32) << 8
+
+
 def _write(job: Job, operations, mix: Channels, gain: float, part: Path) -> tuple[float, int]:
     """Write the converted sound at this linear gain. Returns its peak and length in samples."""
     count, blocks = _converted(job, operations, mix)
     random = np.random.default_rng(0)
-    scale = {16: 1 << 15, 24: 1 << 23}.get(job.depth)
     peak, length = 0.0, 0
     with soundfile.SoundFile(
         part, "w", job.new_rate, count, SUBTYPES[job.depth], format="WAV"
@@ -243,17 +256,7 @@ def _write(job: Job, operations, mix: Channels, gain: float, part: Path) -> tupl
                 block = block * np.float32(gain)
             peak = max(peak, float(np.abs(block).max(initial=0)))
             length += block.shape[1]
-            frames = block.T
-            if scale:
-                values = frames.astype(np.float64) * scale
-                if job.depth == 16:  # triangular dither, one step each way
-                    values += random.random(values.shape) - random.random(values.shape)
-                values = np.clip(np.rint(values), -scale, scale - 1)
-                if job.depth == 16:
-                    frames = values.astype(np.int16)
-                else:
-                    frames = values.astype(np.int32) << 8
-            file.write(frames)
+            file.write(file_values(block, job.depth, random))
     return peak, length
 
 

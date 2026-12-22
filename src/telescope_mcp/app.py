@@ -29,6 +29,9 @@ For "more like this one," use find_similar_sounds. To build something new, use l
 build_sequence or fit_to_length. To send many sounds to a project, or convert, edit or level them
 together, use export_sounds. Save the user's picks between chats with edit_shortlist.
 
+To place sounds at times in a film or video, use edit_cue_sheet and then export_timeline. Ask for
+the frame rate and the timeline's start before you do.
+
 Original files are never changed. Every edit is saved as a new WAV file whose path is returned.
 """
 

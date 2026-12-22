@@ -143,14 +143,19 @@ def _path(
     return jumps, position
 
 
-def extend(
+def pieces(
     audio: np.ndarray,
     rate: int,
     length: int,
     seamless: bool = False,
     crossfade_seconds: float | None = None,
-) -> tuple[np.ndarray, dict]:
-    """A recording of exactly length samples made from audio. Seamless ends flow into the start."""
+) -> tuple[list[np.ndarray], dict]:
+    """The stretches that, played one after the other, make the longer recording.
+
+    Most of them are views of audio and the joins are reused, so a result hours long takes little
+    memory beyond the source. A seamless result is length plus one crossfade long, and extend()
+    folds that end into the start.
+    """
     profile = _profile(audio, rate)
     hop = profile.hop
     core = profile.last - profile.first
@@ -186,37 +191,58 @@ def extend(
         if best is not None:
             start = best[1]
 
-    out = np.empty((audio.shape[0], total), dtype=np.float32)
     jumps, position = _path(joins, start, total, stop, fade)
-    written, places = 0, []
+    written, places, parts = 0, [], []
+    mixed: dict[tuple[int, int], tuple[np.ndarray, dict]] = {}
     for begin, exit_, entry in jumps:
-        piece = exit_ - begin
-        out[:, written : written + piece] = audio[:, begin:exit_]
-        written += piece
-        old, new = audio[:, exit_ : exit_ + fade], audio[:, entry : entry + fade]
-        out[:, written : written + fade] = dsp._crossfade(old, new)
-        places.append(_describe(written, rate, old, new))
+        parts.append(audio[:, begin:exit_])
+        written += exit_ - begin
+        if (exit_, entry) not in mixed:
+            old, new = audio[:, exit_ : exit_ + fade], audio[:, entry : entry + fade]
+            mixed[exit_, entry] = dsp._crossfade(old, new), _describe(0, rate, old, new)
+        join, place = mixed[exit_, entry]
+        parts.append(join)
+        places.append({**place, "at": round(written / rate, 3)})
         written += fade
-    out[:, written:] = audio[:, position : position + total - written]
+    parts.append(audio[:, position : position + total - written])
 
+    if not seamless and start:
+        guard = min(round(0.005 * rate), length, parts[0].shape[1])
+        head = parts[0][:, :guard] * np.linspace(0, 1, guard, dtype=np.float32)
+        parts[:1] = [head, parts[0][:, guard:]]
     report: dict = {"crossfade_seconds": round(fade / rate, 3), "join_count": len(places)}
-    if seamless:
-        head, tail = out[:, :fade].copy(), out[:, length:].copy()
-        out[:, :fade] = dsp._crossfade(tail, head)
-        report["loop_seam"] = _describe(0, rate, tail, head)
-        out = out[:, :length]
-    elif start:
-        guard = min(round(0.005 * rate), length)
-        out[:, :guard] *= np.linspace(0, 1, guard, dtype=np.float32)
     report["joins"] = places[:40]
-    worst = max(
-        (p["level_difference_db"] for p in places + [report.get("loop_seam")] if p), default=0
-    )
+    _warn(report, places)
+    return parts, report
+
+
+def _warn(report: dict, places: list[dict]) -> None:
+    worst = max((p["level_difference_db"] for p in places), default=0)
     if worst > 3:
         report["warning"] = (
             f"The level changes by up to {worst} dB across a join, because the sound isn't steady. "
             "Listen to the joins, or pick a steadier region with start and end."
         )
+
+
+def extend(
+    audio: np.ndarray,
+    rate: int,
+    length: int,
+    seamless: bool = False,
+    crossfade_seconds: float | None = None,
+) -> tuple[np.ndarray, dict]:
+    """A recording of exactly length samples made from audio. Seamless ends flow into the start."""
+    parts, report = pieces(audio, rate, length, seamless, crossfade_seconds)
+    out = np.concatenate(parts, axis=1).astype(np.float32, copy=False)
+    if seamless:
+        fade = out.shape[1] - length
+        head, tail = out[:, :fade].copy(), out[:, length:].copy()
+        out[:, :fade] = dsp._crossfade(tail, head)
+        report["loop_seam"] = _describe(0, rate, tail, head)
+        out = out[:, :length]
+        report.pop("warning", None)
+        _warn(report, report["joins"] + [report["loop_seam"]])
     return out, report
 
 
