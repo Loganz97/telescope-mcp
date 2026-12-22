@@ -18,6 +18,7 @@ from . import (
     tools_delivery,
     tools_discovery,
     tools_listen,
+    tools_map,
     tools_native,
     tools_timeline,
 )
@@ -30,6 +31,7 @@ __all__ = [
     "tools_delivery",
     "tools_discovery",
     "tools_listen",
+    "tools_map",
     "tools_native",
     "tools_timeline",
 ]

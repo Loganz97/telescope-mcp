@@ -25,6 +25,7 @@ telescope-mcp index-by-sound --resume           start it again
 telescope-mcp index-by-sound                    measure here and now. Ctrl+C stops it, and it resumes
 telescope-mcp index-by-sound --library NAME     only some libraries (or --folder, --category)
 telescope-mcp index-by-sound --threads 4        use more of the processor
+telescope-mcp map                               open a map of your sounds (--look atlas, desk or pads)
 telescope-mcp setup-sound --remove              delete the model and everything measured with it
 ```
 

@@ -120,6 +120,13 @@ This is optional. The user sets it up with a terminal command, which downloads a
   to `pause`, before you index the new folder.
 - `index_by_sound` with `action` set to `start` turns measuring back on.
 
+## Showing the map
+
+`show_sound_map` opens a map of the library in the user's browser, where sounds that sound alike sit
+together. Use it when they want to look around or pick by ear. It needs search by sound. They can
+copy the sounds they picked and paste the list to you, and it includes the ids. Call it again after
+new sounds are measured, since an open map doesn't change. `look` is `atlas`, `desk` or `pads`.
+
 ## Keeping picks
 
 `edit_shortlist` saves sounds with notes under a project name. `show_shortlist` lists the projects

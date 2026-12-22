@@ -45,6 +45,9 @@ def main() -> None:
     by_sound.add_argument("--folder", help="only folders with this in their path")
     by_sound.add_argument("--category", help="only this category")
     by_sound.add_argument("--threads", type=int, default=1, help="processor threads (default 1)")
+    chart = commands.add_parser("map", help="show the library as a map in the browser")
+    chart.add_argument("--look", choices=["atlas", "desk", "pads"], default="atlas")
+    chart.add_argument("--no-open", action="store_true", help="only write the page")
     tools = commands.add_parser("tools", help="list every tool, or show one tool's options")
     tools.add_argument("name", nargs="?")
     call = commands.add_parser("call", help="run any tool, with its options as JSON")
@@ -78,6 +81,10 @@ def main() -> None:
             return
         elif args.command == "index-by-sound":
             result = _index_by_sound(args)
+        elif args.command == "map":
+            from . import soundmap
+
+            result = soundmap.show(args.look, open_page=not args.no_open)
         else:
             result = library.status()
     except TelescopeError as error:

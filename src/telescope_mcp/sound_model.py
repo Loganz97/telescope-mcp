@@ -175,7 +175,7 @@ def remove() -> None:
         if folder().exists():
             shutil.rmtree(folder())
         vectors.delete()
-        for name in ("sound.json", "sound-problem.txt"):
+        for name in ("sound.json", "sound-problem.txt", "sound-map.html", "sound-map-places.json"):
             (config.data_dir() / name).unlink(missing_ok=True)
     except OSError as error:
         raise TelescopeError(

@@ -109,6 +109,24 @@ parts spread over the file are checked.
 To remove it, close your assistant and run `telescope-mcp setup-sound --remove`. That deletes the
 model and everything measured with it. Your sounds aren't touched.
 
+## See your library as a map
+
+Ask "Show me a map of my sounds," or run `telescope-mcp map`. It opens in your browser and needs
+[search by sound](#search-by-sound).
+
+- **Hear a sound:** click its dot. Its closest matches are listed and linked on the map.
+- **Look around:** scroll to zoom and drag to move. More names appear as you zoom in.
+- **Pick several:** choose **Lasso** and draw around them. Then choose **Copy list** and paste the
+  list into your chat.
+- **Change the look:** ask for the Desk look, with a list of groups beside the map, or the Pads
+  look, where every sound is a pad.
+
+An open map doesn't change by itself, so ask again after you add sounds. The areas you know stay
+about where they were. A group with no words in common says "No shared words."
+
+WAV, FLAC, OGG and MP3 files play in the map. AIFF files don't, so ask your assistant to play those.
+The map has only been tried in Chrome and Edge. Its page lists your file paths, so don't share it.
+
 ## Edit a sound
 
 Ask in plain words, and combine steps in one request:

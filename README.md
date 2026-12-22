@@ -19,6 +19,8 @@ timecode.*
   optional `setup-sound`, which downloads a model. Search results and measurements do go to the
   assistant you connect, and so do short clips when a model listens to a sound.
 - **Keeps your originals safe.** Every edit is saved as a new file.
+- **Shows your library as a map.** Sounds that sound alike sit together, and a click plays one. This
+  part is [optional](#search-by-sound-optional).
 - **Finds your folders for you.** It reads the ones you've already added in Telescope.
 
 ## Choose your AI model
@@ -128,6 +130,34 @@ The packages take about 80 MB and the model 207 MB. Your sounds are then measure
 which takes 30 to 60 minutes for 2,800 sounds, and new sounds are picked up by themselves. Read
 [Search by sound](docs/user-guide.md#search-by-sound) for how to include only some libraries, pause it or remove it.
 
+### See your library as a map
+
+> "Show me a map of my sounds."
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/atlas-dark.png">
+  <img alt="A map of 1,000 sounds as dots in named, colored areas such as Water, Bell, Engine and Human voice." src="docs/images/atlas-light.png">
+</picture>
+
+Each dot is a sound, and sounds that sound alike sit close together. The areas are named with words
+from your own library, and more names appear as you zoom in. The map opens in your browser and needs
+search by sound.
+
+| Click a sound to hear it and see its closest matches | Circle several and copy the list for your assistant |
+| --- | --- |
+| ![A selected shaker, linked to its eight closest sounds.](docs/images/atlas-close.png) | ![Seventeen shakers and tambourines picked on the map and shown in a list.](docs/images/atlas-pick.png) |
+
+This look is called Atlas. You can also ask for **Desk**, which adds a list of groups, or **Pads**,
+where every sound is a pad you can play:
+
+| Desk | Pads |
+| --- | --- |
+| ![A list of sound groups beside a plain map.](docs/images/map-desk.png) | ![Sounds as rows of pads in named, colored groups.](docs/images/map-pads.png) |
+
+When you add sounds, ask for the map again. The areas you know stay about where they were.
+
+*The pictures show openly licensed clips from FSD50K.*
+
 ## Examples
 
 These were made with the server's own tools from Ocular Sounds libraries. The pictures are drawn
@@ -216,6 +246,7 @@ Night scene v01/
 
 - "Find a riser under six seconds that feels tense, and play me the best two."
 - "Find more like this one, but darker."
+- "I like the second and fourth ones. Find more like those, and less like the first."
 - "Make five variations of this door so it doesn't sound copied."
 - "Loop this ambience to exactly 90 seconds."
 - "Export these 12 sounds to my project at 48 kHz, all at the same loudness."
@@ -224,7 +255,7 @@ Night scene v01/
 
 | Area | Tools |
 | --- | --- |
-| **Find** | `search_sounds`, `find_similar_sounds`, `get_sound`, `analyze_sound`, `play_sound` |
+| **Find** | `search_sounds`, `find_similar_sounds`, `show_sound_map`, `get_sound`, `analyze_sound`, `play_sound` |
 | **Edit** | `edit_sound` (trim, fades, reverse, normalize, speed, distance), `make_variations` |
 | **Edit with Telescope** | `use_telescope_tools` (Distance, Variation, Normalize, Fade In, Fade Out), on Windows |
 | **Build** | `layer_sounds`, `build_sequence`, `fit_to_length` |
