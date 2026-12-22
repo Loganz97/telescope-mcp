@@ -172,6 +172,9 @@ brightness. **GPT-6.3 Astra in Codex** and **Gemini 3.8 Flash in Gemini CLI** ca
 sounds. They can check their own work too, and fix a clip that doesn't sound right. Clips go to the
 company that runs the assistant, so read [Choosing a model](docs/choosing-a-model.md) first.
 
+Claude and Grok models take text and images only, so they can't hear your sounds or check a result by
+ear. Every other tool still works with them.
+
 Whichever you use, listen before you commit to a sound. Say "play it" to hear any result.
 
 ## Documentation

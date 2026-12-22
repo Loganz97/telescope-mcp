@@ -31,6 +31,13 @@ If the app can't find `telescope-mcp`, replace it with the full path. To get the
 `where.exe telescope-mcp` on Windows or `which telescope-mcp` on a Mac. In this file, write each
 backslash in a Windows path twice, as in `C:\\Users\\you\\.local\\bin\\telescope-mcp.exe`.
 
+## What Claude can't do
+
+Claude models take text and images, but no audio or video. Claude can find, edit and layer your sounds using
+their tags and measurements, but it can't hear them or check a result by ear, so listen to each one
+yourself. For an assistant that can hear, see [Choosing a model](choosing-a-model.md), which also
+shows how to turn listening off.
+
 ## Claude on the web
 
 Claude's website and phone apps can't start a program on your computer, so they can't use this

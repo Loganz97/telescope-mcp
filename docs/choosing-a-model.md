@@ -11,8 +11,24 @@ that can also hear them.
 | Claude | Any | No. Claude models don't take audio. |
 | Grok | Any | No. Its chat models don't take audio. |
 
-This comes from each company's documentation and code in December 2026. We haven't tested every
-combination, and apps change often.
+The app matters as much as the model, because some apps don't pass audio on.
+
+## Which models take audio and video natively
+
+| Model | Images | Audio | Video |
+| --- | --- | --- | --- |
+| Gemini 4 Neon and Helium | Yes | Yes | Yes |
+| Gemini 3.8 Flash | Yes | Yes | Yes |
+| GPT-6.3 Astra | Yes | Yes | No |
+| Claude (all current models) | Yes | No | No |
+| Grok (current chat models) | Yes | No | No |
+
+**Claude and Grok can't hear or watch anything.** They can still search, edit, layer and export with
+every other tool, but they work from tags and measurements and can't check a result by ear. Turn
+listening off if you use one of them.
+
+Both tables come from each company's documentation and code in December 2026. We haven't tested
+every combination, and models and apps change often.
 
 A model that can hear checks its own work: it listens to what it makes, compares it with what you
 asked for and tries again if something's off. Ask for it directly if you like: "Layer these, listen
