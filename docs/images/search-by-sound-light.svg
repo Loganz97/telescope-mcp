@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 292" width="800" height="292" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img">
+<text x="20" y="28" font-size="16" fill="#1f2328" font-weight="600" text-anchor="start">Results in the top five that were the right kind of sound</text>
+<rect x="20" y="46" width="12" height="12" rx="2" fill="#afb8c1"/>
+<text x="38" y="57" font-size="13" fill="#59636e" font-weight="400" text-anchor="start">Tags and measurements</text>
+<rect x="200" y="46" width="12" height="12" rx="2" fill="#0969da"/>
+<text x="218" y="57" font-size="13" fill="#59636e" font-weight="400" text-anchor="start">With search by sound</text>
+<text x="236" y="107" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="end">Find similar sounds</text>
+<path d="M250 80h312.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H250z" fill="#afb8c1"/>
+<text x="574.8" y="95" font-size="14" fill="#59636e" font-weight="400" text-anchor="start">66%</text>
+<path d="M250 102h394.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H250z" fill="#0969da"/>
+<text x="656.4" y="117" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">83%</text>
+<text x="236" y="177" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="end">Search by words</text>
+<path d="M250 150h327.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H250z" fill="#afb8c1"/>
+<text x="589.2" y="165" font-size="14" fill="#59636e" font-weight="400" text-anchor="start">69%</text>
+<path d="M250 172h408.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H250z" fill="#0969da"/>
+<text x="670.8" y="187" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">86%</text>
+<text x="236" y="239" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="end">Search by words, when</text>
+<text x="236" y="256" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="end">half the sounds have no tags</text>
+<path d="M250 220h250.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H250z" fill="#afb8c1"/>
+<text x="512.4" y="235" font-size="14" fill="#59636e" font-weight="400" text-anchor="start">53%</text>
+<path d="M250 242h389.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H250z" fill="#0969da"/>
+<text x="651.6" y="257" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">82%</text>
+<path d="M250 72V272" stroke="#d1d9e0"/></svg>

@@ -101,6 +101,15 @@ Search normally reads the tags in your files. You can also add a model that judg
 actually sound, so "glass breaking" can find a file that's only named "SFX_0412," and "more like
 this" finds closer matches.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-by-sound-dark.svg">
+  <img alt="Bar chart of how many of the top five results were the right kind of sound. Find similar sounds went from 66% with tags and measurements to 83% with search by sound. Search by words went from 69% to 86%, and from 53% to 82% when half the sounds had no tags." src="docs/images/search-by-sound-light.svg">
+</picture>
+
+*Measured on 1,000 labeled, openly licensed clips from
+[FSD50K](https://zenodo.org/records/4060432). We also chose the settings with these clips, so
+expect somewhat smaller gains on your own sounds.*
+
 It's a finished model, [LAION's larger_clap_general](https://huggingface.co/laion/larger_clap_general).
 It runs on your computer, sends nothing out and trains nothing.
 
@@ -117,8 +126,7 @@ telescope-mcp setup-sound
 
 The packages take about 80 MB and the model 207 MB. Your sounds are then measured in the background,
 which takes 30 to 60 minutes for 2,800 sounds, and new sounds are picked up by themselves. Read
-[Search by sound](docs/user-guide.md#search-by-sound)
-for how to include only some libraries, pause it or remove it.
+[Search by sound](docs/user-guide.md#search-by-sound) for how to include only some libraries, pause it or remove it.
 
 ## Examples
 
