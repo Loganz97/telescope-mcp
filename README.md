@@ -7,7 +7,7 @@ Let ChatGPT, Claude, Gemini or Grok search and edit the sounds you manage with
 [Telescope](https://ocularsounds.com/), the sample manager from Ocular Sounds. Describe what you
 need, and the assistant finds it in your library, edits it and saves a new file.
 
-[![Play the demo: three tracks of a 32-second scene with rain, thunder, footsteps, knocks, a door creak and a big hit.](docs/demo/rainy-night.png)](docs/demo/rainy-night.mp4)
+[![Play the demo: three tracks of a 32-second scene with rain, thunder, footsteps, knocks, a door creak and a big hit.](docs/demo/rainy-night.png)](https://cdn.jsdelivr.net/gh/Loganz97/telescope-mcp@main/docs/demo/rainy-night.mp4)
 
 *Click to watch with sound (32 seconds). The layering, footsteps and timing were all done with this
 server's tools. The sounds were generated in code for this demo, so they aren't from Ocular Sounds.
