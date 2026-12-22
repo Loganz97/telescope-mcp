@@ -7,13 +7,11 @@ Let ChatGPT, Claude, Gemini or Grok search and edit the sounds you manage with
 [Telescope](https://ocularsounds.com/), the sample manager from Ocular Sounds. Describe what you
 need, and the assistant finds it in your library, edits it and saves a new file.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/timeline-dark.svg">
-  <img alt="Waveforms of three tracks on a 40-second timeline: a night ambience throughout, footsteps from 6 seconds, and a layered hit at 22.5 seconds." src="docs/images/timeline-light.svg">
-</picture>
+[![Play the demo: three tracks of a 32-second scene with rain, thunder, footsteps, knocks, a door creak and a big hit.](docs/demo/rainy-night.png)](docs/demo/rainy-night.mp4)
 
-*A 40-second scene made with this server: an ambience, footsteps and a hit, each placed at its
-timecode.*
+*Click to watch with sound (32 seconds). The layering, footsteps and timing were all done with this
+server's tools. The sounds were generated in code for this demo, so they aren't from Ocular Sounds.
+[Build it yourself](examples/rainy_night.py).*
 
 - **Runs on your computer.** The server makes no network requests. Search results and measurements
   do go to the assistant you connect, and so do short clips when a model listens to a sound.
@@ -65,7 +63,8 @@ your computer. After the first time, it remembers your folders in every new chat
 ## Examples
 
 These were made with the server's own tools from Ocular Sounds libraries. The pictures are drawn
-from the files it saved. The audio isn't included, because the sounds belong to Ocular Sounds.
+from the files it saved. The audio isn't included, because the sounds belong to Ocular Sounds. To
+hear what the tools can do, play the demo at the top of this page.
 
 ### Layer a hit
 
@@ -130,7 +129,12 @@ from 110 to 40 a minute.
 > "My scene is 40 seconds at 24 fps and starts at 01:00:00:00. Night ambience throughout, the heels
 > at 01:00:06:00, and the hit at 01:00:22:12."
 
-That's the picture at the top of this page. You get one long file per track to drop at the start of
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/timeline-dark.svg">
+  <img alt="Waveforms of three tracks on a 40-second timeline: a night ambience throughout, footsteps from 6 seconds, and a layered hit at 22.5 seconds." src="docs/images/timeline-light.svg">
+</picture>
+
+You get one long file per track to drop at the start of
 your timeline, a separate file for each sound and a spreadsheet of what goes where:
 
 ```
