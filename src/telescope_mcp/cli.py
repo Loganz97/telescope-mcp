@@ -23,6 +23,19 @@ def main() -> None:
     find.add_argument("query", nargs="+")
     find.add_argument("--limit", type=int, default=20)
     commands.add_parser("status", help="show what's indexed")
+    setup = commands.add_parser(
+        "setup-sound", help="download the optional model for search by sound (207 MB)"
+    )
+    setup.add_argument(
+        "--remove", action="store_true", help="delete the model and everything indexed with it"
+    )
+    by_sound = commands.add_parser(
+        "index-by-sound", help="index sounds by how they sound. Ctrl+C stops it, and it resumes"
+    )
+    by_sound.add_argument("--library", help="only libraries with this in their name")
+    by_sound.add_argument("--folder", help="only folders with this in their path")
+    by_sound.add_argument("--category", help="only this category")
+    by_sound.add_argument("--threads", type=int, default=1, help="processor threads (default 1)")
     tools = commands.add_parser("tools", help="list every tool, or show one tool's options")
     tools.add_argument("name", nargs="?")
     call = commands.add_parser("call", help="run any tool, with its options as JSON")
@@ -47,6 +60,11 @@ def main() -> None:
             result = library.index_library(args.folder)
         elif args.command == "search":
             result = library.search(" ".join(args.query), limit=args.limit)
+        elif args.command == "setup-sound":
+            _setup_sound(args.remove)
+            return
+        elif args.command == "index-by-sound":
+            result = _index_by_sound(args)
         else:
             result = library.status()
     except TelescopeError as error:
@@ -57,6 +75,59 @@ def main() -> None:
 def _show(result: object) -> None:
     # Escaped output keeps older Windows consoles from failing on accented characters.
     print(json.dumps(result, indent=2, ensure_ascii=not sys.stdout.encoding.startswith("utf")))
+
+
+def _progress(text: str) -> None:
+    if sys.stderr.isatty():
+        print(f"\r{text[:78]:<78}", end="", file=sys.stderr, flush=True)
+
+
+def _setup_sound(remove: bool) -> None:
+    from . import sound_model
+
+    if remove:
+        sound_model.remove()
+        print("The model and everything indexed by sound were deleted. Your sounds are untouched.")
+        return
+    print(sound_model.about())
+    if not sound_model.packages_installed():
+        sys.exit(
+            f"Two packages are missing. Run this first, then try again:\n  {sound_model.INSTALL}"
+        )
+    try:
+        fetched = sound_model.download(
+            lambda name, have, size: _progress(f"{name}: {have / 1e6:.0f} of {size / 1e6:.0f} MB")
+        )
+    except KeyboardInterrupt:
+        sys.exit("\nStopped. Run the command again and it will continue from there.")
+    print("\nThe model is ready." if fetched else "The model was already downloaded and is intact.")
+    print("Next, index your sounds with: telescope-mcp index-by-sound")
+
+
+def _index_by_sound(args: argparse.Namespace) -> dict:
+    import time
+
+    from . import vectors
+
+    vectors.THREADS = max(1, args.threads)
+    started, first = time.monotonic(), None
+
+    def show(done: int, total: int, name: str) -> None:
+        nonlocal first
+        first = done - 1 if first is None else first
+        left = (time.monotonic() - started) / (done - first) * (total - done) / 60
+        name = name.encode("ascii", "replace").decode()
+        _progress(f"{done} of {total}, about {left:.0f} min left: {name}")
+
+    try:
+        result = vectors.index(
+            args.library, args.folder, args.category, seconds=None, progress=show
+        )
+    except KeyboardInterrupt:
+        sys.exit("\nStopped. What's done is kept. Run the command again to continue.")
+    if sys.stderr.isatty():
+        print(file=sys.stderr)
+    return result
 
 
 def _use_tools(args: argparse.Namespace) -> None:

@@ -25,6 +25,8 @@ uv run ruff format .
 | `src/telescope_mcp/tools_*.py` | The other MCP tools, by area: discovery, compose, delivery and timeline |
 | `src/telescope_mcp/tools_listen.py` | Sends audio to the model. Not registered when `TELESCOPE_MCP_LISTEN` is off. |
 | `src/telescope_mcp/similar.py` | Measures sounds and ranks the ones most like a reference |
+| `src/telescope_mcp/vectors.py` | Optional search by sound: runs the model and keeps its vectors |
+| `src/telescope_mcp/sound_model.py` | Downloads, checks and removes that model |
 | `src/telescope_mcp/shortlists.py` | Saved picks by project |
 | `src/telescope_mcp/compose.py`, `looping.py` | Layers, sequences, fitting to a length and loop joins |
 | `src/telescope_mcp/export.py`, `loudness.py` | Batch export, and BS.1770-4 loudness |
@@ -43,6 +45,8 @@ uv run ruff format .
 - Keep the project MIT. Don't add a GPL or AGPL dependency, such as pedalboard or Rubber Band.
 - Keep a tool call under about 45 seconds where you can, since some clients stop at 60. Long jobs
   save their progress and say what's left.
+- Only the `setup-sound` command may use the network, and only when the user runs it. The server
+  works the same without the `sound` extra or the model.
 - `index.db` can be deleted and rebuilt, so anything the user would miss goes in its own file.
 - Raise `TelescopeError` for anything a user can fix, with a message that says how.
 - Nothing may print to standard output while the server runs, because MCP uses it.

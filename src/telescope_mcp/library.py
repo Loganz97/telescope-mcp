@@ -225,6 +225,9 @@ def _zips(roots: list[Path]) -> list[str]:
 
 
 def status() -> dict[str, Any]:
+    from . import vectors
+
+    by_sound = vectors.status()
     with connect() as db:
         roots = [Path(row["path"]) for row in db.execute("SELECT path FROM roots")]
         libraries = db.execute(
@@ -254,6 +257,7 @@ def status() -> dict[str, Any]:
         "folders_telescope_knows": [str(path) for path in config.telescope_folders()],
         "zip_files_not_extracted": _zips([root for root in roots if root.is_dir()]),
         "export_folder": str(config.export_dir()),
+        **({"search_by_sound": by_sound} if by_sound else {}),
     }
 
 
@@ -430,6 +434,8 @@ def search(
         params += [patterns[match]] * len(tests)
 
     notes: list[str] = []
+    spelling: dict[str, str] = {}
+    share: dict[int, float] = {}
     with connect() as db:
         total = db.execute("SELECT count(*) FROM sounds").fetchone()[0]
         if not total:
@@ -439,6 +445,7 @@ def search(
             row["id"]: row
             for row in db.execute(f"SELECT * FROM sounds WHERE {' AND '.join(clauses)}", params)
         }
+        passing = dict(rows)
         scores: dict[int, float] = dict.fromkeys(rows, 0.0)
         if query and match == "words":
             if field not in ("any", "heard", *TEXT_COLUMNS):
@@ -457,7 +464,7 @@ def search(
                     close = difflib.get_close_matches(word, vocabulary, 1, 0.8)
                     if close and (found := _hits(db, close[0], column)):
                         notes.append(f'No match for "{word}", so "{close[0]}" was used.')
-                        word = close[0]
+                        spelling[word] = word = close[0]
                 hits[word] = found
             everywhere = set.intersection(*hits.values()) & rows.keys()
             if everywhere:
@@ -489,15 +496,33 @@ def search(
                 for i in keep:
                     matched = sum(rarity[word] for word in usable if i in hits[word])
                     scores[i] = matched * 1000 + bm25.get(i, 0.0)
+                # The share of the query that each sound's tags cover, from 0 to 1.
+                whole = sum(math.log(1 + total / max(1, len(found))) for found in hits.values())
+                for word in usable:
+                    for i in hits[word]:
+                        share[i] = share.get(i, 0.0) + rarity[word] / whole
             rows = {i: rows[i] for i in keep}
         for word in dict.fromkeys(_words(exclude)):
             for i in _hits(db, word, None):
                 rows.pop(i, None)
+                passing.pop(i, None)
 
     ordered = sorted(rows.values(), key=lambda r: (-scores[r["id"]], r["folder"], r["file_name"]))
+    matching = len(ordered)
+    by_sound: dict[int, float | None] | None = None
+    if query and match == "words" and field == "any":
+        from . import vectors
+
+        by_sound, sound_notes = vectors.search(
+            vectors.corrected(query, spelling), passing, [row["id"] for row in ordered], share
+        )
+        notes += sound_notes
+        if by_sound is not None:
+            ordered = [passing[i] for i in by_sound]
     groups: dict[Any, list[sqlite3.Row]] = {}
     for row in ordered:
         groups.setdefault(_take_key(row) if group_takes else row["id"], []).append(row)
+    tagged = sum(1 for takes in groups.values() if any(row["id"] in rows for row in takes))
     page = list(groups.values())[offset : offset + limit]
     results = []
     for takes in page:
@@ -519,6 +544,14 @@ def search(
                 item[key] = first[key]
         if note := next((described[t["id"]] for t in takes if t["id"] in described), None):
             item["heard"] = note
+        if by_sound is not None:
+            closeness = by_sound[first["id"]]
+            if closeness is None:
+                item["matched_by"] = "tags"
+            else:
+                item["matched_by"] = "both" if first["id"] in rows else "sound"
+                item["sound_match"] = round(closeness, 2)
+                item["match_strength"] = vectors.strength(closeness)
         if len(takes) > 1:
             item["other_takes"] = [
                 {"id": t["id"], "title": t["title"], "seconds": round(t["duration"], 2)}
@@ -526,9 +559,11 @@ def search(
             ]
             item["take_count"] = len(takes)
         results.append(item)
+    counts = {"matching_sounds": matching, "matching_groups": tagged}
+    if by_sound is not None:
+        counts["matched_by_sound_only"] = len(groups) - tagged
     return {
-        "matching_sounds": len(ordered),
-        "matching_groups": len(groups),
+        **counts,
         "offset": offset,
         "more": offset + limit < len(groups),
         "notes": notes,

@@ -15,8 +15,9 @@ need, and the assistant finds it in your library, edits it and saves a new file.
 *A 40-second scene made with this server: an ambience, footsteps and a hit, each placed at its
 timecode.*
 
-- **Runs on your computer.** The server makes no network requests. Search results and measurements
-  do go to the assistant you connect, and so do short clips when a model listens to a sound.
+- **Runs on your computer.** The server makes no network requests. The one command that does is the
+  optional `setup-sound`, which downloads a model. Search results and measurements do go to the
+  assistant you connect, and so do short clips when a model listens to a sound.
 - **Keeps your originals safe.** Every edit is saved as a new file.
 - **Finds your folders for you.** It reads the ones you've already added in Telescope.
 
@@ -93,6 +94,31 @@ your computer. After the first time, it remembers your folders in every new chat
 
 To use Telescope's own effects on Windows, the server also has to find `Telescope.exe`. It checks
 the usual places. If it can't find the app, open Telescope and ask again.
+
+## Search by sound (optional)
+
+Search normally reads the tags in your files. You can also add a model that judges how they
+actually sound, so "glass breaking" can find a file that's only named "SFX_0412," and "more like
+this" finds closer matches.
+
+It's a finished model, [LAION's larger_clap_general](https://huggingface.co/laion/larger_clap_general).
+It runs on your computer, sends nothing out and trains nothing.
+
+> [!IMPORTANT]
+> **Check your sounds' license first.** Ocular Sounds' license doesn't allow using its sounds to
+> train, test or evaluate AI, and other companies have similar rules. If you aren't sure that yours
+> allows this, ask the company that sold them. We tested this feature with openly licensed sounds
+> and haven't tried it on Ocular Sounds libraries.
+
+```
+uv tool install "telescope-mcp[sound] @ git+https://github.com/Loganz97/telescope-mcp"
+telescope-mcp setup-sound
+telescope-mcp index-by-sound
+```
+
+The packages take about 80 MB and the model 207 MB. Indexing 2,800 sounds takes 30 to 60
+minutes, and you can stop it and continue later. Read [Search by sound](docs/user-guide.md#search-by-sound)
+for how to index only some libraries and how to remove it.
 
 ## Examples
 
@@ -196,7 +222,7 @@ Night scene v01/
 | **Build** | `layer_sounds`, `build_sequence`, `fit_to_length` |
 | **Deliver** | `export_sounds`, `edit_cue_sheet`, `export_timeline` |
 | **Listen** | `listen_to_sound`, `save_listening_notes`, `sounds_without_notes`, for models that take audio |
-| **Organize** | `index_library`, `library_overview`, `edit_shortlist`, `show_shortlist` |
+| **Organize** | `index_library`, `index_by_sound`, `library_overview`, `edit_shortlist`, `show_shortlist` |
 
 ## Documentation
 
@@ -240,6 +266,12 @@ The packages it installs have their own licenses, all of which allow commercial 
 about is libsndfile, which soundfile uses to read and write audio files. It's under the LGPL, so
 if you ship it with your own app, its license asks you to let people replace that library. The
 signal processing in `dsp.py` needs only NumPy and SciPy.
+
+Search by sound is optional and uses [LAION's larger_clap_general
+model](https://huggingface.co/laion/larger_clap_general), which is under the Apache-2.0 license. The
+`setup-sound` command downloads the ONNX version from
+[Xenova/larger_clap_general](https://huggingface.co/Xenova/larger_clap_general), whose page states
+no license of its own. The model isn't part of this repository.
 
 This repository contains no Telescope code and no Ocular Sounds audio. Your sounds remain under
 the license you bought them with. Telescope and Ocular Sounds are names of their owner.

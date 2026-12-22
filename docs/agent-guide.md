@@ -65,6 +65,18 @@ results, your notes are under `heard`.
   `library_name` ("Foundation") and `folder`.
 - An empty query with a filter lists everything that passes the filter.
 
+If sounds are [indexed by sound](#indexing-by-sound), a search with the default `field` and `match`
+ranks them by how well they sound like the query, and tags that match move them up. Then:
+
+- `matched_by` is `tags`, `sound` or `both`. Every tag match is still listed, but it can come below
+  a sound that fits better.
+- `match_strength` says how closely a result sounds like the query. In our tests, about three in
+  four of the `strong` matches by sound alone were right, about one in three of the `fair` ones and
+  one in twenty of the `weak` ones. Tell the user when a pick matched by sound alone, and check it
+  first.
+- `matching_sounds` counts tag matches, and `matched_by_sound_only` counts the other results.
+- For exact tag searches, set `field`, or set `match` to `contains`. Those read only the text.
+
 Folder names in Ocular Sounds libraries carry information. Examples are `Stride/High Heels` (shoe
 type), `Felt/Natural Piano Pings/C` (note), and `Shift/Shift - Designed` next to
 `Shift/Shift - Stems/<name>` (a finished sound and its layers).
@@ -79,8 +91,23 @@ search.
   Each call takes about 30 seconds.
 - `match_on: "sound_only"` ignores tags. It can turn up useful sounds from unrelated categories,
   and more misses.
-- Treat the results as candidates. They come from measurements, tags and any listening
+- When sounds are indexed by sound, that replaces the measurements in the ranking, and `why` starts
+  with a `sound match`. A line in `notes` says when only some of them are.
+- Treat the results as candidates. They come from the audio, tags and any listening
   notes. Hear the closest few if you can, and let the user listen.
+
+## Indexing by sound
+
+`index_by_sound` is optional. It needs a model that the user downloads with a terminal command, and
+the error message has that command if the model is missing. Suggest it when tag searches keep falling
+short. Don't bring it up otherwise.
+
+- Before the first call, ask whether the sounds' license allows using them with AI. Ocular Sounds'
+  license doesn't allow training, testing or evaluating AI with its sounds.
+- Index only the libraries, folders or categories the user names.
+- Each call takes about 30 seconds. Call again with the same options until `not_indexed_yet` is 0 or
+  only the files listed as skipped are left. For more than a few hundred sounds, suggest that the
+  user runs `telescope-mcp index-by-sound` in a terminal.
 
 ## Keeping picks
 

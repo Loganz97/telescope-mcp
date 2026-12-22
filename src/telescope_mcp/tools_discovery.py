@@ -7,9 +7,12 @@ from typing import Annotated, Any
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import shortlists, similar
+from . import shortlists, similar, vectors
 from .app import READ, Sound, tool
 
+INDEX = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+)
 CHANGE_LIST = ToolAnnotations(
     read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False
 )
@@ -53,6 +56,9 @@ def find_similar_sounds(
 
     The first calls on a library measure the audio for about 30 seconds each. While
     not_measured_yet is above 0, call again with the same options for better matches.
+
+    Sounds indexed with index_by_sound are compared by how they sound instead, which finds closer
+    matches. The measurements still handle steer.
     """
     return similar.find_similar(
         sound,
@@ -66,6 +72,28 @@ def find_similar_sounds(
         include_takes=include_takes,
         limit=limit,
     )
+
+
+@tool(INDEX)
+def index_by_sound(
+    library_name: Annotated[str | None, Field(description='Such as "Foundation".')] = None,
+    folder: Annotated[str | None, Field(description="Part of a folder path.")] = None,
+    category: Annotated[
+        str | None, Field(description="UCS category, CatID or vendor category.")
+    ] = None,
+) -> dict[str, Any]:
+    """Index sounds by how they sound, so search and similarity work where tags fall short.
+
+    A finished AI model does this on the user's computer. Nothing is sent out or trained. Some
+    sound licenses don't allow using the sounds with AI, so before the first call, ask the user
+    whether theirs does. Use the filters to index only the sounds they name.
+
+    Each call works for about 30 seconds and keeps its progress. While not_indexed_yet is above 0,
+    call again with the same options. For a whole library, 30 to 60 minutes for 2,800 sounds,
+    suggest that the user runs "telescope-mcp index-by-sound" in a terminal. It's optional: if the
+    model isn't set up, the error has the command for the user to run.
+    """
+    return vectors.index(library_name, folder, category)
 
 
 @tool(READ)

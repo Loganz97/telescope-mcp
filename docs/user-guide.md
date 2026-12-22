@@ -52,6 +52,56 @@ searches and similar sounds better: see
 Your picks are kept in shortlists that last between chats. They're separate from Telescope's
 collections and don't show up in Telescope. Removing a pick never deletes a file.
 
+## Search by sound
+
+This is optional. Without it, search reads tags and similar sounds are found from tags and
+measurements. With it, a model on your computer also compares how sounds sound:
+
+- A search ranks sounds by how well they sound like your words, and matching tags move them up. It
+  also finds sounds whose tags don't mention what you asked for. Each result says whether it matched
+  by its tags, its sound or both.
+- "Find more like this one" gives closer matches.
+
+The model is LAION's larger_clap_general. It's already finished: your sounds don't train it, and
+nothing leaves your computer.
+
+**Check your license first.** Ocular Sounds' license doesn't allow using its sounds to train, test or
+evaluate AI, and other companies have similar rules. If you aren't sure that yours allows this, ask
+the company that sold them. You can index only the libraries that do.
+
+1. Install telescope-mcp again with the extra packages, about 80 MB. Close your assistant first.
+
+   ```
+   uv tool install "telescope-mcp[sound] @ git+https://github.com/Loganz97/telescope-mcp"
+   ```
+
+2. Download the model, 207 MB. If the download stops, run the command again and it continues.
+
+   ```
+   telescope-mcp setup-sound
+   ```
+
+3. Index your sounds. This takes 30 to 60 minutes for 2,800 sounds, using one processor thread. You
+   can press Ctrl+C and run it again later. Every finished sound is kept.
+
+   ```
+   telescope-mcp index-by-sound
+   telescope-mcp index-by-sound --library "My Recordings"
+   ```
+
+You can also ask your assistant to "index this folder by sound." It works in steps of about 30
+seconds, so use the terminal for a whole library. Run it again after you add sounds. Moved files
+don't need it.
+
+The model takes up to about 500 MB of memory while it works, and it's let go after five idle
+minutes. On a Mac, its packages need Apple silicon and macOS 14 or later.
+
+It isn't always right. It can miss a sound, and it can find a match for words that don't describe
+a sound at all. Files over 10 seconds are judged from up to three 10-second parts.
+
+To turn it off and delete the model and everything indexed with it, close your assistant and run
+`telescope-mcp setup-sound --remove`. Your sounds aren't touched.
+
 ## Edit a sound
 
 Ask in plain words, and combine steps in one request:

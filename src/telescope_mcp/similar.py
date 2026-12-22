@@ -1,10 +1,13 @@
-"""Find sounds that resemble a reference, from measurements of the audio and from their tags.
+"""Find sounds that resemble a reference, from the audio and from their tags.
 
 Each sound is reduced to a short list of numbers: the level in 24 mel-spaced bands and how much
 each one moves, brightness, noisiness, the shape of the envelope, length, stereo width and the
 number of events. Tags, and what a listening model wrote about both sounds, then adjust the order.
 Every number is replaced by its rank across the library, so none of them
-dominates because of its units. No trained models are involved.
+dominates because of its units.
+
+When search by sound is set up, the model's vectors (see vectors) replace the distance between
+measurements for the sounds that have one. The measurements still do the steering and the reasons.
 
 Measurements are kept in their own file, similarity.db, keyed by path, size and modification
 time. Reading a whole large library takes far longer than one tool call may run, so each call
@@ -24,7 +27,7 @@ from typing import Any, Literal
 
 import numpy as np
 
-from . import TelescopeError, audio, config, heard, library
+from . import TelescopeError, audio, config, heard, library, vectors
 from .metadata import read_info
 
 # Raise this when a measurement changes, so that stored ones are made again.
@@ -36,8 +39,19 @@ WHOLE_SECONDS = 12.0
 OPENING_SECONDS = 6.0
 WINDOW_SECONDS = 2.0
 BANDS = 24
-# How far identical listening tags can move a sound up. The same tags in its metadata are worth 0.8.
-HEARD_WEIGHT = 1.2
+# How far apart sounds with no tags in common are, next to a measured distance of about 1. Tags find
+# related sounds far better than the measurements do. Up to about 20 scored higher still on very
+# well-tagged sounds, and 5 to 20 were level once half the tags were dropped or replaced.
+TAG_WEIGHT = 7.0
+# The same next to a distance between vectors, which is smaller and says much more.
+SOUND_TAG_WEIGHT = 1.5
+SOUND_SCALE = SOUND_TAG_WEIGHT / TAG_WEIGHT
+# How far identical listening tags can move a sound up, next to the same tags in its metadata.
+HEARD_WEIGHT = 1.5
+# The same when metadata tags are ignored, next to a measured distance.
+HEARD_ALONE = 1.2
+# While steering, the measurements keep a small say, since vectors barely notice length and hits.
+STEER_WEIGHT = 0.1
 
 Steer = Literal["darker", "brighter", "shorter", "longer", "punchier", "softer"]
 MatchOn = Literal["sound_and_tags", "sound_only"]
@@ -344,6 +358,23 @@ def distances(z: np.ndarray, reference: np.ndarray, steer: list[str]) -> np.ndar
     return total / sum(weight for weight, _ in groups)
 
 
+def _blend(by_measure: np.ndarray, by_sound: np.ndarray) -> np.ndarray:
+    """Put sounds without a vector on the same scale as those with one. Lower is closer.
+
+    by_sound is NaN where there's no vector. Such a sound takes the place its measured score would
+    have among the sounds that have both, so neither kind crowds out the other.
+    """
+    both = ~np.isnan(by_sound)
+    if both.all() or not both.any():
+        return by_sound if both.any() else by_measure
+    x, y = np.sort(by_measure[both]), np.sort(by_sound[both])
+    rest = by_measure[~both]
+    beyond = np.minimum(rest - x[0], 0) + np.maximum(rest - x[-1], 0)
+    out = by_sound.copy()
+    out[~both] = np.interp(rest, x, y) + SOUND_SCALE * beyond
+    return out
+
+
 def _why(
     reference: np.ndarray,
     other: np.ndarray,
@@ -462,6 +493,7 @@ def find_similar(
     def likely(path: str) -> tuple:
         row = rows[path]
         return (
+            path not in nearest,
             row["vendor_category"] != reference["vendor_category"],
             row["category"] != reference["category"],
             -len(ref_words & _words(row)),
@@ -469,6 +501,20 @@ def find_similar(
         )
 
     notes: list[str] = []
+    try:
+        ref_sound = vectors.vector_for(source)
+    except (TelescopeError, OSError) as error:
+        ref_sound = None
+        notes.append(f"Compared by measurements and tags only. {error}")
+    alike: dict[str, float] = {}
+    if ref_sound is not None:
+        made = vectors.stored()
+        for path in scope:
+            other = made.get((rows[path]["file_name"], rows[path]["size"]))
+            if other is not None:
+                alike[path] = float(other @ ref_sound)
+    # Measure the nearest by sound first, so that they can be shown after one call.
+    nearest = set(sorted(alike, key=alike.get, reverse=True)[:50])
     stamps = {path: _stamp(path) for path in rows}
     with _store() as db:
         known = _current(db, stamps)
@@ -511,7 +557,9 @@ def find_similar(
         z_reference = _scale(population, vector)
         matrix = np.array([known[path] for path in candidates], dtype=np.float64)
         zs = _scale(population, matrix)
-        scores = distances(zs, z_reference, steer)
+        measured = distances(zs, z_reference, steer)
+        # What the tags, categories and listening notes add to the distance.
+        extra = np.zeros(len(candidates))
         if match_on == "sound_and_tags":
             counts: dict[str, int] = {}
             for row in rows.values():
@@ -525,9 +573,9 @@ def find_similar(
                 row = rows[path]
                 words = _words(row)
                 shared = rarity(ref_words & words) / (rarity(ref_words | words) or 1)
-                scores[i] += 0.8 * (1 - shared)
-                scores[i] += 0.4 * (row["vendor_category"] != reference["vendor_category"])
-                scores[i] += 0.2 * (row["category"] != reference["category"])
+                extra[i] += TAG_WEIGHT * (1 - shared)
+                extra[i] += 0.4 * (row["vendor_category"] != reference["vendor_category"])
+                extra[i] += 0.2 * (row["category"] != reference["category"])
         if ref_ears:
             uses: dict[str, int] = {}
             for words in ears.values():
@@ -537,10 +585,16 @@ def find_similar(
             def worth(words: set[str]) -> float:
                 return sum(math.log(1 + len(ears) / uses[word]) for word in words)
 
+            most = HEARD_WEIGHT * TAG_WEIGHT if match_on == "sound_and_tags" else HEARD_ALONE
             # Only ever a bonus, so a sound nobody has described yet isn't pushed down for it.
             for i, path in enumerate(candidates):
                 if words := ears.get(library._take_key(rows[path])):
-                    scores[i] -= HEARD_WEIGHT * worth(ref_ears & words) / worth(ref_ears | words)
+                    extra[i] -= most * worth(ref_ears & words) / worth(ref_ears | words)
+        scores = measured + extra
+        if alike:
+            by_sound = 1 - np.array([alike.get(path, np.nan) for path in candidates])
+            by_sound += SOUND_SCALE * extra + (STEER_WEIGHT * measured if steer else 0)
+            scores = _blend(scores, by_sound)
         ranked = sorted(zip(scores.tolist(), candidates, strict=True))
 
     positions = {path: i for i, path in enumerate(candidates)}
@@ -568,8 +622,14 @@ def find_similar(
                 common,
             ),
         }
-        if alike := sorted(ref_ears & ears.get(library._take_key(row), set())):
-            item["why"].append("heard in both: " + ", ".join(alike[:5]))
+        if takes[0] in alike:
+            item["why"].insert(
+                len(steer), f"sound match {alike[takes[0]]:.2f}, where 1.00 is identical"
+            )
+        elif alike:
+            item["why"].append("not indexed by sound yet, so placed by measurements")
+        if both := sorted(ref_ears & ears.get(library._take_key(row), set())):
+            item["why"].append("heard in both: " + ", ".join(both[:5]))
         if len(takes) > 1:
             item["take_count"] = len(takes)
         results.append(item)
@@ -578,6 +638,11 @@ def find_similar(
         notes.append(
             f"Partial scan: {remaining} of {len(scope)} sounds in this search aren't measured yet, "
             "so closer matches may be missing. Call again with the same options to continue."
+        )
+    if alike and len(alike) < len(scope):
+        notes.append(
+            f"{len(alike)} of {len(scope)} sounds in this search are indexed by sound. The others "
+            "are placed by their measurements. Call index_by_sound to continue."
         )
     if missing:
         notes.append(

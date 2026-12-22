@@ -12,6 +12,18 @@ telescope-mcp search deep boom      search
 telescope-mcp status                show what's indexed
 ```
 
+## Search by sound
+
+Optional. Read [what it does and which licenses allow it](user-guide.md#search-by-sound) first.
+
+```
+telescope-mcp setup-sound                       download the model (207 MB)
+telescope-mcp index-by-sound                    index everything. Ctrl+C stops it, and it resumes
+telescope-mcp index-by-sound --library NAME     only some libraries (or --folder, --category)
+telescope-mcp index-by-sound --threads 4        use more of the processor
+telescope-mcp setup-sound --remove              delete the model and everything indexed with it
+```
+
 ## Any tool
 
 ```

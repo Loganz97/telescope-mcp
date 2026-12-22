@@ -89,7 +89,14 @@ def search_sounds(
     limit: Annotated[int, Field(ge=1, le=100)] = 20,
     offset: Annotated[int, Field(ge=0)] = 0,
 ) -> dict[str, Any]:
-    """Find sounds by description, category, folder or length. Best matches come first."""
+    """Find sounds by description, category, folder or length. Best matches come first.
+
+    When sounds are indexed with index_by_sound, a words search ranks by how well each one sounds
+    like the query, with a bonus for tags. matched_by says whether a result fits by its tags, by its
+    sound or both. sound_match and match_strength say how closely it sounds like the query. Treat
+    weak matches by sound alone as guesses. A search of one field, or with another match, reads
+    only the text.
+    """
     return library.search(
         query,
         field=field,
