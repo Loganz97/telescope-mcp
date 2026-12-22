@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Let ChatGPT, Claude, Gemini or Grok search and edit the sounds you manage with
-[Telescope](https://ocularsounds.com/), the sample manager from Ocular Sounds. Describe what you
+[Telescope](https://ocularsounds.com/products/telescope), the sample manager from Ocular Sounds. Describe what you
 need, and the assistant finds it in your library, edits it and saves a new file.
 
 <picture>
