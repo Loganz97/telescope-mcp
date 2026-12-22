@@ -694,7 +694,13 @@ def search(
                 scores[i] = float(np.interp(place[i], known_places, known_scores))
             else:
                 scores[i] = TYPICAL_MATCH + bonus * share.get(i, 0.0)
-    order = sorted(scores, key=lambda i: (-scores[i], place.get(i, len(place))))
+    # Ties go by name, since ids follow the order the system lists files in.
+    order = sorted(
+        scores,
+        key=lambda i: (
+            -scores[i], place.get(i, len(place)), rows[i]["folder"], rows[i]["file_name"]
+        ),
+    )  # fmt: skip
     return {i: matches[i] if closeness.get(i, 0.0) >= MIN_MATCH else None for i in order}, notes
 
 

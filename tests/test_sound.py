@@ -77,6 +77,12 @@ def titles(result):
     return [item["title"] for item in result["results"]]
 
 
+def id_of(title):
+    """Ids follow the order the system lists files in, which isn't the same everywhere."""
+    found = library.search("", group_takes=False)["results"]
+    return next(row["id"] for row in found if row["title"] == title)
+
+
 @pytest.mark.parametrize(
     ("rate", "seconds", "expected"),
     [
@@ -109,7 +115,9 @@ def test_nothing_changes_without_the_model(tones):
     result = library.search("growl")
     assert titles(result) == ["Engine"] and not result["notes"] and not result["more"]
     assert "matched_by_sound_only" not in result and "search_by_sound" not in library.status()
-    assert not any("sound match" in why for why in similar.find_similar(1)["results"][0]["why"])
+    assert not any(
+        "sound match" in why for why in similar.find_similar(id_of("Engine"))["results"][0]["why"]
+    )
     ids, matrix = vectors.load_vectors()
     assert ids == [] and matrix.shape == (0, 512)
     with pytest.raises(TelescopeError, match="setup-sound"):
@@ -177,7 +185,7 @@ def test_tag_matches_without_a_vector_keep_their_place(tones, model):
     result = library.search("growl whistle")
     assert "Engine" in titles(result)
     assert any("1 sounds" in note for note in result["notes"])
-    rows = {i: {"file_name": str(i), "size": i} for i in range(8)}
+    rows = {i: {"folder": "", "file_name": str(i), "size": i} for i in range(8)}
     with vectors._store() as db:
         db.execute("DELETE FROM vectors")
         for i, level in enumerate((0.9, 0.8, None, 0.6, 0.5, 0.4, None, 0.3)):
@@ -323,7 +331,7 @@ def test_a_small_library_uses_the_plain_ranking(tones, model, monkeypatch):
     def score():
         found = library.search("growl")["results"][0]
         assert found["title"] == "Engine"
-        return similar.find_similar(1)["results"]
+        return similar.find_similar(id_of("Engine"))["results"]
 
     monkeypatch.setattr(vectors.Space, "__init__", None)  # any use of the averages fails
     score()
@@ -355,14 +363,16 @@ def test_marks_move_the_ranking_and_leave_the_judged_sounds_out(tones, model, sm
 
 
 def test_marks_that_cannot_help_say_so(tones, model):
-    literal = library.search("creature", field="keywords", less_like=[2], group_takes=False)
+    engine, beast, kettle = map(id_of, ("Engine", "Beast 01", "Kettle"))
+    literal = library.search("creature", field="keywords", less_like=[beast], group_takes=False)
     assert len(literal["results"]) == 1 and "didn't change the order" in literal["notes"][-1]
-    assert "didn't change the order" in similar.find_similar(1, more_like=[4])["notes"][-1]
+    assert (
+        "didn't change the order" in similar.find_similar(engine, more_like=[kettle])["notes"][-1]
+    )
     vectors.index(folder="Low")
-    kettle = next(r["id"] for r in library.search("steam")["results"] if r["title"] == "Kettle")
     assert "1 of the marked" in " ".join(library.search("growl", more_like=[kettle])["notes"])
     with pytest.raises(TelescopeError, match="both"):
-        similar.find_similar(1, more_like=[2], less_like=[2])
+        similar.find_similar(engine, more_like=[beast], less_like=[beast])
     with pytest.raises(TelescopeError):
         library.search("growl", more_like=[999])
 
