@@ -23,8 +23,8 @@ moved to Antigravity CLI in June 2026.
 gemini mcp add --scope user telescope telescope-mcp
 ```
 
-Check it with `gemini mcp list`. Gemini can also hear your sounds here.
-[Turn that on](choosing-a-model.md) if you'd like it to.
+Check it with `gemini mcp list`. Gemini can also
+[hear your sounds](choosing-a-model.md) here.
 
 ## The Gemini app and website
 

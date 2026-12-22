@@ -19,8 +19,12 @@ analyze_sound, and let the user's ears decide between close candidates."""
 
 HEARING = """\
 Judge a sound by its keywords, folder and length plus the numbers from analyze_sound. If you take
-audio input, also use listen_to_sound on your last two or three candidates and on what you make.
-It sends a reduced copy without detail above 12 kHz, so let the user's ears decide."""
+audio input, also hear it with listen_to_sound: your last two or three candidates before you
+recommend one, and every sound you make before you hand it over. Compare what you hear with what
+the user asked for. If something is off, such as a click, a hit that lands late, a buried layer or
+a tail that's cut, change the settings and make it again, up to three times. Then tell the user
+what you checked and anything that's still not right. If you don't take audio input, don't call
+listen_to_sound, and say you haven't heard the result."""
 
 INSTRUCTIONS = """\
 Finds and edits sounds in the user's Telescope / Ocular Sounds library on this computer.

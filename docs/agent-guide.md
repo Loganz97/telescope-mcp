@@ -17,9 +17,23 @@ a shell, use the same tools through the [command line](command-line.md).
 Unless you have `listen_to_sound` and take audio input, you can't hear. Say what the tags and
 measurements show, and don't describe how a sound "feels" as if you'd listened to it.
 
-`listen_to_sound` exists only when the user has [turned listening on](choosing-a-model.md). It sends
-audio to your provider, so use it on your last few candidates and on what you make, never to work
-through a whole library. If no audio reaches you, tell the user and use `analyze_sound`.
+### Checking your work by ear
+
+If you take audio input, use `listen_to_sound` twice in every job: on your last two or three
+candidates, and on everything you make before you hand it over.
+
+1. Listen to the result. For a long sound, listen to the parts that matter, such as each hit, each
+   join and the end.
+2. Compare it with the request. Listen for clicks, a hit that lands early or late, a layer you can't
+   hear, a tail that's cut, distortion or an obvious loop.
+3. If something is off, change the settings and make it again from the original sounds, up to three
+   times.
+4. Tell the user what you checked, what you changed and anything that's still not right.
+
+The clip goes to your provider, so don't work through a whole library this way. If no audio reaches
+you, try opening `clip_path` with your own file reader. If that fails, use `analyze_sound` and say
+you haven't heard the sound. In Codex's code mode, pass the clip on with `audio(result.content[0])`.
+The user can [turn listening off](choosing-a-model.md), and then this tool isn't listed.
 
 ## Searching
 

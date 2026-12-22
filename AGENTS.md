@@ -23,7 +23,7 @@ uv run ruff format .
 | `src/telescope_mcp/audio.py` | Edits, variations, analysis and saving |
 | `src/telescope_mcp/dsp.py` | Signal processing on NumPy arrays. No file access. |
 | `src/telescope_mcp/tools_*.py` | The other MCP tools, by area: discovery, compose, delivery and timeline |
-| `src/telescope_mcp/tools_listen.py` | Sends audio to the model. Registered only when `TELESCOPE_MCP_LISTEN` is on. |
+| `src/telescope_mcp/tools_listen.py` | Sends audio to the model. Not registered when `TELESCOPE_MCP_LISTEN` is off. |
 | `src/telescope_mcp/similar.py` | Measures sounds and ranks the ones most like a reference |
 | `src/telescope_mcp/shortlists.py` | Saved picks by project |
 | `src/telescope_mcp/compose.py`, `looping.py` | Layers, sequences, fitting to a length and loop joins |

@@ -29,7 +29,8 @@ def layer_sounds(
     the same 'at' and set align to peak. To end a whoosh where an impact hits, set the whoosh's
     align to peak or end and the impact's to peak, with the same 'at'. The result lists where each
     layer starts, peaks and ends, so you can adjust and run it again. A mix that's too loud is
-    turned down as a whole, and the result says by how much.
+    turned down as a whole, and the result says by how much. Check the result with listen_to_sound
+    if you take audio input.
     """
     return compose.layer_sounds(layers, output_name, output_folder)
 
@@ -85,7 +86,8 @@ def build_sequence(
     Give a rate with duration or count, or give duration and count for even spacing. Takes are
     shuffled and none plays twice in a row. Each hit is timed by its attack, and tails overlap
     without being cut, so the file can run past duration. Use fit_to_length to make it exact. The
-    result lists the time and sound of every hit.
+    result lists the time and sound of every hit. Check the result with listen_to_sound
+    if you take audio input.
     """
     return compose.build_sequence(
         sounds,
@@ -136,7 +138,10 @@ def fit_to_length(
     output_name: OutputName = None,
     output_folder: OutputFolder = None,
 ) -> dict[str, Any]:
-    """Make a sound exactly the number of seconds asked for, as a new file."""
+    """Make a sound exactly the number of seconds asked for, as a new file.
+
+    Check the result with listen_to_sound if you take audio input.
+    """
     return compose.fit_to_length(
         sound,
         seconds,

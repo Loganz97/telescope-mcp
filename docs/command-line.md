@@ -52,5 +52,5 @@ list, "telescope-mcp tools NAME" for a tool's options, and pipe JSON options int
 | Environment variable | Purpose | Default |
 | --- | --- | --- |
 | `TELESCOPE_MCP_EXPORT_DIR` | Where edited sounds go | Telescope's "Save As" folder, or `Music/Telescope MCP Exports` |
-| `TELESCOPE_MCP_LISTEN` | Set to `on` to let the assistant [hear sounds](choosing-a-model.md) | Off |
+| `TELESCOPE_MCP_LISTEN` | Set to `off` to stop the assistant from [hearing sounds](choosing-a-model.md) | On |
 | `TELESCOPE_MCP_HOME` | Where the index is kept | `~/.telescope-mcp` |

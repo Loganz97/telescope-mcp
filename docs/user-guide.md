@@ -31,8 +31,8 @@ Then ask it to **play** a result, or to **show it in its folder** so you can dra
 timeline.
 
 Most assistants can't hear. They work from the tags Ocular Sounds embeds in each file, along with
-measurements such as loudness and brightness. A few models [can also listen](choosing-a-model.md) if
-you turn that on. Either way, your ears make the final call.
+measurements such as loudness and brightness. A few models [can also listen](choosing-a-model.md),
+and they check what they make before giving it to you. Either way, your ears make the final call.
 
 ## Find more like it, and keep your picks
 

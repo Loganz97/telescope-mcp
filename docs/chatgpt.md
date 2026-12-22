@@ -11,7 +11,7 @@ codex mcp add telescope -- telescope-mcp
 
 Check it with `codex mcp list`, or type `/mcp` inside Codex.
 
-GPT-6.3 Astra can also hear your sounds. [Turn that on](choosing-a-model.md) if you'd like it to.
+Choose GPT-6.3 Astra, which can also [hear your sounds](choosing-a-model.md).
 
 ## By editing the file
 

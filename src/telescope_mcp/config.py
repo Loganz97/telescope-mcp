@@ -113,5 +113,10 @@ def export_dir() -> Path:
 
 
 def listening() -> bool:
-    """Whether the user lets the server send audio to their assistant."""
-    return os.environ.get("TELESCOPE_MCP_LISTEN", "").strip().lower() in {"1", "on", "true", "yes"}
+    """Whether the server may send audio to the assistant. It may, unless the user turns it off."""
+    return os.environ.get("TELESCOPE_MCP_LISTEN", "").strip().lower() not in {
+        "0",
+        "off",
+        "false",
+        "no",
+    }

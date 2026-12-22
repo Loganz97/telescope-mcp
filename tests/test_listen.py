@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -39,16 +40,20 @@ def ask(setting):
     return json.loads(run.stdout)
 
 
-def test_listening_is_off_until_it_is_turned_on(sounds):
-    names, instructions, _ = ask("")
+def test_listening_is_on_unless_it_is_turned_off(sounds, tmp_path):
+    names, instructions, _ = ask("off")
     assert "listen_to_sound" not in names
     assert "can't hear audio" in instructions and "@" not in instructions
-    names, instructions, (about, clip) = ask("on")
+    names, instructions, (clip, about) = ask("")
     assert "listen_to_sound" in names
     assert "can't hear audio" not in instructions and "listen_to_sound" in instructions
-    assert json.loads(about["text"])["file"].endswith(".wav")
+    about = json.loads(about["text"])
+    assert about["file"].endswith(".wav")
     assert clip["type"] == "audio" and clip["mime_type"] == "audio/wav"
-    assert base64.b64decode(clip["data"])[:4] == b"RIFF"
+    heard = base64.b64decode(clip["data"])
+    assert heard[:4] == b"RIFF"
+    assert Path(about["clip_path"]).read_bytes() == heard
+    assert Path(about["clip_path"]).is_relative_to(tmp_path)
 
 
 def test_clip_is_the_right_part_at_the_same_pitch(tmp_path):

@@ -142,6 +142,7 @@ def edit_sound(
     """Save an edited copy: trim, fade in or out, reverse, normalize, speed or distance.
 
     The original is never changed. The copy is a 24-bit WAV that keeps the original's metadata.
+    Check the result with listen_to_sound if you take audio input.
     """
     return audio.edit(sound, operations, output_name, output_folder)
 
