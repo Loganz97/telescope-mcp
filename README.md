@@ -34,8 +34,8 @@ one, then check what it makes and fix anything that sounds wrong.
 | **Claude**, any model | No | No | [Claude](docs/claude.md) |
 | **Grok**, any chat model | No | No | [Grok](docs/grok.md) |
 
-**GPT-6.3 Astra is the only current GPT model that can hear and watch.** The other GPT models, Claude
-and Grok take only text and images. They can still find, edit and layer your sounds using tags and
+**Of the GPT models in Codex, only GPT-6.3 Astra can hear and watch.** The others take only text and
+images, and so do Claude and Grok. They can still find, edit and layer your sounds using tags and
 measurements, but they can't check a result by ear.
 
 When a model listens, short clips of your sounds go to the company that runs it. Read
