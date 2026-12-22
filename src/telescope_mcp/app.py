@@ -44,6 +44,10 @@ together, use export_sounds. Save the user's picks between chats with edit_short
 To place sounds at times in a film or video, use edit_cue_sheet and then export_timeline. Ask for
 the frame rate and the timeline's start before you do.
 
+When use_telescope_tools is listed, use it for Distance, Variation, Normalize, Fade In, Fade Out
+and Reverse, since it runs the Telescope app's own versions of them. If it fails, use edit_sound or
+make_variations and tell the user the result came from this server's own version of the effect.
+
 Original files are never changed. Every edit is saved as a new WAV file whose path is returned.
 """
 

@@ -67,6 +67,12 @@ Ask in plain words, and combine steps in one request:
 | Distance | Moves it away or to one side, with or without room reverb |
 | Variations | Makes up to 20 copies with small changes in pitch, level, tone, panning and length |
 
+On Windows, the assistant can also use Telescope's own Distance, Variation, Normalize, Fade In,
+Fade Out and Reverse, so you get exactly what the app makes. It runs a copy of Telescope out of
+sight, with its own settings, so nothing appears on your screen and your own Telescope, library
+and settings stay as they are. You can keep using Telescope meanwhile. If the assistant can't find
+Telescope, set `TELESCOPE_APP` to the full path of Telescope.exe in the server's settings.
+
 If you like a set of variations, ask for the **seed**. The same seed and settings make the same
 set again.
 

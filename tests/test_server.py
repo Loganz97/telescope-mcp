@@ -1,4 +1,5 @@
 import json
+import sys
 
 import anyio
 from mcp import Client
@@ -30,7 +31,7 @@ def test_find_then_edit_over_mcp(sounds):
         "find_similar_sounds", "show_shortlist", "edit_shortlist",
         "layer_sounds", "build_sequence", "fit_to_length",
         "edit_cue_sheet", "export_timeline", "listen_to_sound",
-    }  # fmt: skip
+    } | ({"use_telescope_tools"} if sys.platform == "win32" else set())  # fmt: skip
     assert all(tool.description for tool in tools)
     assert missing.is_error and "no sound with id 999" in missing.content[0].text
     sound = data(found)["results"][0]["id"]

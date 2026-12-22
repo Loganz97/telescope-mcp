@@ -13,6 +13,8 @@ dependencies = [
   "numpy>=2.0",
   "scipy>=1.14",
   "soundfile>=0.13",
+  # Windows only: UI Automation and Core Audio, to run the Telescope app's own tools (MIT)
+  "comtypes>=1.4; sys_platform == 'win32'",
 ]
 
 [project.urls]

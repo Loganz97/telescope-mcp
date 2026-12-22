@@ -114,6 +114,42 @@ the copies are still recognizable, and `strong` for creatures and effects. Repor
 set can be made again. If the library already has several recorded takes, offer those first, since
 real takes sound better than processed copies.
 
+### Telescope's own tools (Windows)
+
+On Windows, `use_telescope_tools` runs the Telescope app's own Distance, Variation, Normalize,
+Fade In, Fade Out and Reverse, so the result is exactly what the app makes. Prefer it for those
+effects whenever it's listed. It opens a copy of Telescope out of sight, with its own settings, so
+the user's Telescope, library and originals stay as they are, and nothing shows on the screen.
+
+```json
+{
+  "sound": 2789,
+  "steps": [
+    {"type": "distance", "distance": 55, "pan": -30, "reverb": true, "room_size": 60},
+    {"type": "normalize"}
+  ],
+  "output_name": "Camera hit across room"
+}
+```
+
+- Settings use the app's own scales: percent from 0 to 100, and pan from -100 (left) to 100
+  (right).
+- Fades and Normalize work on the whole sound. Telescope's fades are straight lines from start to
+  end, and its Normalize sets the peak to 0.0 dB. For a short fade on part of a sound, use
+  `edit_sound`.
+- Variation takes every control in its panel: `mode` (`foley` or `melodic`), `pitch`, `volume`,
+  `control_points`, `link_pitch_and_volume`, `randomize_eq`, `fade_in`, `fade_out`,
+  `time_stretch`, `preserve_formants` and `humanize`. Each call makes one new take. Call it again
+  for more.
+- Melodic mode: (description pending).
+- Humanize: (description pending).
+- Each Distance or Variation step takes about 7 to 18 s, and a call takes at most 4 steps. The
+  first call also waits a few seconds for the app to open.
+- The result lists each step with the settings Telescope read back, and `made_by` names the app
+  version. Every file is checked before it's returned.
+- If it fails, use `edit_sound` or `make_variations` instead, and tell the user the result came
+  from this server's own version of the effect, which sounds a little different.
+
 ## Building new sounds
 
 **`layer_sounds`** mixes 2 to 12 sounds. Designed sounds rarely peak at their start, so to land two
@@ -213,5 +249,8 @@ For risers, `keep: "end"` saves the hit. For ambiences, `seamless_loop` gives a 
   before you index its folder.
 - Sounds several minutes long can take over a minute to edit, stretch or export with `operations`.
   If the client gave up waiting, look for the finished file before you try again.
+- `use_telescope_tools` can say the app is busy in another chat, or that it couldn't find
+  Telescope. In the second case, ask the user where Telescope.exe is and suggest they set
+  `TELESCOPE_APP` to that path.
 - Variations of a long stereo sound take a few seconds each. Ask for fewer, or a shorter region,
   if the client has a time limit.

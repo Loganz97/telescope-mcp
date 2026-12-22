@@ -17,6 +17,7 @@ from . import (
     tools_delivery,
     tools_discovery,
     tools_listen,
+    tools_native,
     tools_timeline,
 )
 from .app import CREATE, READ, OutputFolder, OutputName, Sound, mcp, tool
@@ -28,6 +29,7 @@ __all__ = [
     "tools_delivery",
     "tools_discovery",
     "tools_listen",
+    "tools_native",
     "tools_timeline",
 ]
 
