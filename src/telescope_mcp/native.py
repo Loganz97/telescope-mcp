@@ -43,9 +43,17 @@ class NativeVariation(_Step):
 
     type: Literal["variation"]
     mode: Literal["foley", "melodic"] = Field(
-        "foley", description="FOLEY for effects. MELODIC for tonal sounds (details pending)."
+        "foley",
+        description="foley bends the pitch slightly as the sound plays. melodic moves the whole "
+        "sound up or down by a random number of whole semitones, for tonal sounds.",
     )
-    pitch: float = Field(25, ge=0, le=100, description="Pitch Amount, percent.")
+    pitch: float = Field(
+        25,
+        ge=0,
+        le=100,
+        description="Pitch Amount, percent. In melodic mode, 10 is about 1 semitone, "
+        "40 about 5 and 100 about an octave. In foley mode, 100 is about 3.",
+    )
     volume: float = Field(25, ge=0, le=100, description="Volume Amount, percent.")
     control_points: int = Field(5, ge=2, le=20, description="Envelope shape: control points.")
     link_pitch_and_volume: bool = False
@@ -53,9 +61,17 @@ class NativeVariation(_Step):
     fade_in: float = Field(0, ge=0, le=100, description="Motion: Fade In, percent.")
     fade_out: float = Field(0, ge=0, le=100, description="Motion: Fade Out, percent.")
     time_stretch: bool = Field(True, description="Time Stretch (random length and pitch).")
-    preserve_formants: bool = True
+    preserve_formants: bool = Field(
+        False,
+        description="On in the app, but off here: with melodic mode or time_stretch, Telescope 1.2.0 "
+        "can add a click at the start or end and turn the rest far down.",
+    )
     humanize: float = Field(
-        50, ge=0, le=100, description="Realism: Humanize, percent (details pending)."
+        50,
+        ge=0,
+        le=100,
+        description="Shifts the sound by up to about 11 ms and 1 dB at 100. "
+        "It doesn't change pitch or tone.",
     )
 
 
@@ -171,8 +187,13 @@ def check_step(step: Any, before: np.ndarray, after: np.ndarray, rate_in: int, r
                 _fail("variation (with every amount at zero it should give the sound back)")
         elif not 0.5 < ratio < 2:
             _fail("variation (length)")
-        return {"length_ratio": round(ratio, 3)}
+        change = _loudness(after) - _loudness(before)
+        return {"length_ratio": round(ratio, 3), "level_change_db": round(change, 1)}
     raise TelescopeError(f"Unknown step {kind}.")
+
+
+def _loudness(data: np.ndarray) -> float:
+    return audio.to_db(float(np.sqrt(np.mean(np.square(data)))))
 
 
 # Finding the app
@@ -300,6 +321,12 @@ def run_steps(sound: int | str, steps: list[Any], output_name: str | None, outpu
                 else:
                     expected = _simulate(step, expected)
                     measured = {}
+                if measured.get("level_change_db", 0) < -6 and not (step.fade_in or step.fade_out):
+                    notes.append(
+                        f"This variation came out {-measured['level_change_db']:.0f} dB quieter. "
+                        "Telescope can do this when it adds a click. Check it, and try again with "
+                        "preserve_formants off or time_stretch off."
+                    )
                 report.append({"type": step.type, **({"settings": read_back} if read_back else {}),
                                **measured})  # fmt: skip
             current = out

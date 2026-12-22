@@ -141,8 +141,15 @@ the user's Telescope, library and originals stay as they are, and nothing shows 
   `control_points`, `link_pitch_and_volume`, `randomize_eq`, `fade_in`, `fade_out`,
   `time_stretch`, `preserve_formants` and `humanize`. Each call makes one new take. Call it again
   for more.
-- Melodic mode: (description pending).
-- Humanize: (description pending).
+- `foley` mode bends the pitch up and down as the sound plays, by up to about 3 semitones at 100.
+  `melodic` mode moves the whole sound by one random number of whole semitones, up or down: about 1
+  at 10, 5 at 40 and an octave at 100. It can land on no change at all, so call it again if it does.
+  It doesn't follow a musical key.
+- `humanize` shifts the sound by a few milliseconds and up to about 1 dB. It doesn't change pitch
+  or tone, so it matters most for repeated hits.
+- Leave `preserve_formants` off with `melodic` mode or `time_stretch`. The app has it on by default,
+  but Telescope 1.2.0 can add a click at the start or end and then turn the rest of the sound far
+  down. The result's `level_change_db` shows how much quieter it got, and a note warns you.
 - Each Distance or Variation step takes about 7 to 18 s, and a call takes at most 4 steps. The
   first call also waits a few seconds for the app to open.
 - The result lists each step with the settings Telescope read back, and `made_by` names the app

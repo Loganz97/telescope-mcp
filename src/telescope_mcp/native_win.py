@@ -988,7 +988,9 @@ class _UI:
         if missing:
             raise AppError(f"Telescope's Variation panel has changed: {sorted(missing)} not found.")
         for key, element in sliders.items():
-            self.set_range(element, getattr(step, key))
+            want = getattr(step, key)
+            if abs(self.range_of(element)[0] - want) > 0.01:  # each change takes about 2 s
+                self.set_range(element, want)
         for key, label in self.CHECKS.items():
             box = self.find(self.root, label)
             want = getattr(step, key)

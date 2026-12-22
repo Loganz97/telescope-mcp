@@ -105,7 +105,7 @@ def test_variation_settings_and_the_zero_control():
     settings = {
         "mode": "melodic", "pitch": 25.0, "volume": 25.0, "control_points": 5, "fade_in": 0.0,
         "fade_out": 0.0, "humanize": 40.0, "link_pitch_and_volume": False, "randomize_eq": True,
-        "time_stretch": True, "preserve_formants": True,
+        "time_stretch": True, "preserve_formants": False,
     }  # fmt: skip
     longer = np.concatenate([before, before[:, :2000]], axis=1)
     assert native.check_step(step, before, longer, RATE, RATE, settings)["length_ratio"] > 1

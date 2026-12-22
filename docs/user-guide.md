@@ -73,6 +73,10 @@ sight, with its own settings, so nothing appears on your screen and your own Tel
 and settings stay as they are. You can keep using Telescope meanwhile. If the assistant can't find
 Telescope, set `TELESCOPE_APP` to the full path of Telescope.exe in the server's settings.
 
+Telescope's Variation has two modes. **Foley** bends the pitch slightly as the sound plays, which
+suits effects. **Melodic** moves the whole sound up or down by whole semitones, which suits notes
+and tones. **Humanize** shifts each take by a few milliseconds and up to about 1 dB.
+
 If you like a set of variations, ask for the **seed**. The same seed and settings make the same
 set again.
 
