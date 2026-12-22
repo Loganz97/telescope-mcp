@@ -2,6 +2,7 @@
 
 [![Tests](https://github.com/Loganz97/telescope-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/Loganz97/telescope-mcp/actions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![MCP: compatible](https://img.shields.io/badge/MCP-compatible-blue.svg)](https://modelcontextprotocol.io)
 
 Let ChatGPT, Claude, Gemini or Grok search and edit the sounds you manage with
 [Telescope](https://ocularsounds.com/products/telescope), the sample manager from Ocular Sounds. Describe what you
