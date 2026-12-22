@@ -44,7 +44,14 @@ how to turn listening off. Whichever model you use, listen before you commit to 
 
 ## Quick start
 
-You need Windows, macOS or Linux, and some sounds on your computer.
+You need some sounds on your computer, and Windows or macOS.
+
+> [!IMPORTANT]
+> **This has only been used with Telescope on Windows.** It should work on a Mac too: the automated
+> tests pass on macOS and Linux, but nobody has tried it with Telescope there yet. If it doesn't find
+> your folders on a Mac, name one: "Index the sounds in /Users/you/Music/Ocular Sounds." Please
+> [report any problems](https://github.com/Loganz97/telescope-mcp/issues).
+
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
    [Git](https://git-scm.com/downloads).
