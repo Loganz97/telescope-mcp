@@ -241,19 +241,23 @@ def _distance(audio: np.ndarray, rate: int, step: Distance) -> np.ndarray:
     audio = _as_stereo(audio)
     d = step.distance
     if d:
-        # Air absorbs highs, close-up bass thins out, and the stereo image narrows with distance.
-        cutoff = min(20000 * (2500 / 20000) ** d, rate * 0.45)
-        audio = dsp.apply_filters(
-            audio, dsp.tone("lowpass", cutoff, rate), dsp.tone("highpass", 20 + 100 * d, rate)
+        # Fitted to measurements of a distance effect: a presence bump that turns into a dip, and
+        # a low-pass that falls from 20 kHz to 800 Hz. The stereo width stays as it is.
+        far = dsp.apply_filters(
+            audio,
+            dsp.tone("peak", 3000, rate, 4 - 8 * d, 1.4),
+            dsp.tone("lowpass", 20000 * 0.04**d, rate),
         )
-        middle = audio.mean(axis=0, keepdims=True)
-        audio = middle + (audio - middle) * (1 - 0.8 * d)
+        # Ease both filters in over the first tenth, so that 0 leaves the sound untouched.
+        share = min(1.0, d / 0.1)
+        audio = far if share == 1 else audio + (far - audio) * share
     audio = _pan(audio, step.pan)
-    direct = 10 ** (-24 * d / 20)
     if not step.reverb:
-        return audio * direct
+        return audio * 10 ** (-30 * d / 20)
+    # A room keeps some of the level up, so the direct sound drops more slowly in one.
+    direct = 10 ** (-21 * d / 20)
     # The room fades more slowly than the direct sound, which is what makes it seem far away.
-    mixed = dsp.add_room(audio, rate, step.room_size) * (0.15 + 0.35 * d) * 10 ** (-10 * d / 20)
+    mixed = dsp.add_room(audio, rate, step.room_size) * (0.13 + 0.3 * d) * 10 ** (-10 * d / 20)
     mixed[:, : audio.shape[1]] += audio * direct
     loud = np.flatnonzero(np.max(np.abs(mixed), axis=0) > 10 ** (-80 / 20))
     end = max(audio.shape[1], int(loud[-1]) + 1 if loud.size else 0)
