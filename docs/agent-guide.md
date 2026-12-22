@@ -142,6 +142,51 @@ For risers, `keep: "end"` saves the hit. For ambiences, `seamless_loop` gives a 
   couldn't reach the target.
 - `match_loudness` takes `target_lufs`, `like` (another sound), or `{}` for the group's median.
 
+## Spotting to a timeline
+
+`edit_cue_sheet` keeps the sheet. `export_timeline` writes the files.
+
+1. Get the frame rate, drop-frame, timeline start and picture end from the user. Don't guess.
+2. Set `time_format` to `timecode` for labels from an editor (the default) or `clock` for times
+   from a media player. Clock times count from the start of the picture.
+3. Pick a sound for each cue, plus up to three alternates. A cue without a sound is allowed and is
+   listed as a problem.
+4. Run `export_timeline` with `check_only`, tell the user the problems and warnings, then export.
+5. If the result has `continue_with`, call again with exactly those arguments until it doesn't.
+
+```json
+{
+  "sheet": "Night scene",
+  "settings": {
+    "frame_rate": "23.976",
+    "timeline_start": "01:00:00:00",
+    "timeline_end": "01:14:30:00"
+  },
+  "set_cues": [
+    {"cue": "1", "at": "01:12:04:00", "description": "door slams", "sound": 2240,
+     "alternates": [2246], "align": "peak", "gain_db": -3},
+    {"cue": "2", "at": "01:00:00:00", "description": "rain", "sound": 1867,
+     "track": "ambience", "fade_in": 1.0, "fade_out": 2.0}
+  ]
+}
+```
+
+```json
+{"sheet": "Night scene", "sample_rate": 48000, "bit_depth": 24, "check_only": true}
+```
+
+- Call `edit_cue_sheet` with only `sheet` to read it, or with no arguments to list sheets.
+- To change a cue, send its number and only the fields that change. `null` clears a field.
+- `remove_cues` takes cue numbers. After a picture change, use
+  `"shift": {"from": "01:13:00:00", "frames": -48}`.
+- `align: "peak"` puts the loudest 10 ms of the sound on `at`. Use it for impacts. In a
+  long, low boom the single highest sample can fall a few hundredths of a second away.
+- An ambience runs to `until`, or to `timeline_end`, and is extended with loop joins if needed. It
+  fades in and out over 0.5 s unless you say otherwise. Other sounds play once and are cut at
+  `until`.
+- Each track type gets one stem. If anything would clip, every file is lowered by the same amount,
+  reported as `lowered_by_db`.
+
 ## What can go wrong
 
 - Errors are written to be acted on. Read the message, fix the input and try once more.

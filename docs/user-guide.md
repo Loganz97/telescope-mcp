@@ -91,6 +91,39 @@ A sound that needs no change is copied exactly. Loudness matching only turns the
 A sharp click may stop short of the target so it doesn't peak above -1 dB, and the result says by
 how much.
 
+## Spot sounds to your video's timeline
+
+Give your assistant the moments in your scene and it'll keep a cue sheet, pick a sound for each one
+and write files that drop into your video editor at the right times. Ask for things like:
+
+- "Spot these to my timeline: 01:00:12:04 door slams, 01:00:19:00 car pulls away, rain throughout.
+  It's 23.976 and starts at 01:00:00:00."
+- "Move everything after 01:04:00:00 two seconds later, we added a shot."
+- "Swap cue 3 for the second alternate and export again."
+- "Check the sheet and tell me what's missing before you export."
+
+Have these ready: the sequence's frame rate, whether it's drop-frame, the timecode where it starts
+and where the picture ends. Say whether your times are timecode from your editor or times from a
+media player, since the two drift apart at rates such as 23.976.
+
+Each export goes into a new folder, such as "Night scene v02". Nothing is overwritten. It holds:
+
+- `Stems`: one long file for each kind of sound in use (effects, foley, ambience, design, music).
+  They're all the same length and all start at the first frame of your timeline.
+- `Cues`: one file for each cue, with its volume and fades already applied.
+- `Alternates`: the other choices you might want to try, if there are any.
+- `cue list.csv`: each cue's time, file, source sound and rights text, and whether it's new, moved
+  or replaced since the last export.
+
+**Getting them into your editor.** To hear the whole soundtrack in place, import the stems and put
+each on its own audio track, starting at the very first frame of the timeline. To keep sounds
+separate so you can slide or swap them, import the files in `Cues` instead and place each one at the
+`file_timecode` shown in the cue list. That can differ from the cue's own time when a sound's
+loudest moment is what has to land on the cue. Use one method or the other, or mute the stems, so
+you don't hear everything twice.
+
+A folder that contains `NOT FINISHED.txt` isn't complete. Ask your assistant to export again.
+
 ## Where edits go
 
 Your originals are never changed, and an edit never replaces an existing file. Edits are saved as

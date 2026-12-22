@@ -22,11 +22,13 @@ uv run ruff format .
 | `src/telescope_mcp/metadata.py` | Reads UCS metadata from WAV headers and copies it to edits |
 | `src/telescope_mcp/audio.py` | Edits, variations, analysis and saving |
 | `src/telescope_mcp/dsp.py` | Signal processing on NumPy arrays. No file access. |
-| `src/telescope_mcp/tools_*.py` | The other MCP tools, by area: discovery, compose and delivery |
+| `src/telescope_mcp/tools_*.py` | The other MCP tools, by area: discovery, compose, delivery and timeline |
 | `src/telescope_mcp/similar.py` | Measures sounds and ranks the ones most like a reference |
 | `src/telescope_mcp/shortlists.py` | Saved picks by project |
 | `src/telescope_mcp/compose.py`, `looping.py` | Layers, sequences, fitting to a length and loop joins |
 | `src/telescope_mcp/export.py`, `loudness.py` | Batch export, and BS.1770-4 loudness |
+| `src/telescope_mcp/cuesheet.py`, `timecode.py` | Cue sheets, frame rates and timecode labels |
+| `src/telescope_mcp/spotting.py` | Writes a cue sheet out as stems, cue files and a CSV list |
 | `src/telescope_mcp/config.py` | Finds Telescope's own files and the export folder |
 | `src/telescope_mcp/cli.py` | Terminal commands |
 
