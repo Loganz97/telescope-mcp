@@ -212,8 +212,9 @@ searching and editing.
 
 - **Close to Telescope:** Normalize uses the same -0.5 dB target. Trim, fades and reverse do the
   same jobs as in the app.
-- **Will sound different:** Distance and Variation follow the same ideas and controls, but the
-  processing is our own.
+- **Distance:** ours follows Telescope's measured volume and tone closely at every distance we
+  compared. Its room reverb is our own and will sound different.
+- **Variation:** ours follows the same ideas and controls, but it will sound different.
 - **Not included:** Variation's Melodic mode and Humanize option, and the metadata editor.
 
 ## License

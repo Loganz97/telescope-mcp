@@ -112,6 +112,16 @@ def test_distance_is_quieter_duller_and_panned(add):
     assert room["seconds"] > 1.2
 
 
+def test_distance_keeps_the_width_and_starts_smoothly(add):
+    sides = np.concatenate([tone(frequency=100, channels=1), tone(frequency=150, channels=1)])
+    source = add(sides)
+    far, _ = run(source, {"type": "distance", "distance": 0.5, "reverb": False})
+    np.testing.assert_allclose(far[:, 4800:].std(1), sides[:, 4800:].std(1) * 10**-0.75, rtol=0.02)
+    assert abs(np.corrcoef(far)[0, 1]) < 0.05
+    barely, _ = run(source, {"type": "distance", "distance": 0.001, "reverb": False})
+    np.testing.assert_allclose(barely, sides, atol=0.003)
+
+
 def test_mono_distance_becomes_stereo(add):
     out, _ = run(add(tone(channels=1)), {"type": "distance", "distance": 0.3, "pan": 0.5})
     assert out.shape[0] == 2
