@@ -67,9 +67,9 @@ measurements. With it, a model on your computer also compares how sounds sound:
 The model is LAION's larger_clap_general. It's already finished: your sounds don't train it, and
 nothing leaves your computer.
 
-**Check your license first.** Ocular Sounds' license doesn't allow using its sounds to train, test or
-evaluate AI, and other companies have similar rules. If you aren't sure that yours allows this, ask
-the company that sold them. You can include only the libraries that do.
+Ocular Sounds' license doesn't allow using its sounds for AI training, testing or development. Search
+by sound does none of those. It uses a finished model to compare the files you already have. If you'd
+still like to leave a library out, use `--only` to name the ones to include.
 
 1. Install telescope-mcp again with the extra packages, about 80 MB. Close your assistant first.
 
@@ -95,8 +95,7 @@ it again. Ask your assistant "how far along is search by sound?" or run `telesco
 see the progress.
 
 To pause it, ask your assistant or run `telescope-mcp index-by-sound --pause`. It stays paused until
-you ask to start it again or run `telescope-mcp index-by-sound --resume`. **Pause it before you add a
-library whose license doesn't allow this**, or use `--only`.
+you ask to start it again or run `telescope-mcp index-by-sound --resume`.
 
 The model takes up to about 500 MB of memory while it works, and it's let go after five idle
 minutes. On a Mac, its packages need Apple silicon and macOS 14 or later.

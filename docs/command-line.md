@@ -14,7 +14,7 @@ telescope-mcp status                show what's indexed
 
 ## Search by sound
 
-Optional. Read [what it does and which licenses allow it](user-guide.md#search-by-sound) first.
+Optional. Read [what it does](user-guide.md#search-by-sound) in the user guide.
 
 ```
 telescope-mcp setup-sound                       download the model (207 MB) and start measuring

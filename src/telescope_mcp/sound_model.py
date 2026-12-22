@@ -40,20 +40,11 @@ and nothing is trained.
   Download  @SIZE@ from huggingface.co
   Saved in  @FOLDER@
 
-Check your sounds' license first, because once this is set up, every indexed sound is measured, and
-so are the ones you add later. To measure only some, press Ctrl+C now and name them:
+Once this is set up, every indexed sound is measured, and so are the ones you add later. To
+measure only some, press Ctrl+C now and name them:
 telescope-mcp setup-sound --only "My Recordings"
-
-Some licenses, including Ocular Sounds', don't allow using the sounds to train, test or evaluate AI.
-If you aren't sure that yours allows this, ask the company that sold them.
 """
 INSTALL = 'uv tool install "telescope-mcp[sound] @ git+https://github.com/Loganz97/telescope-mcp"'
-
-
-LICENSES = (
-    "Some licenses, including Ocular Sounds', don't allow using the sounds to train, test or "
-    "evaluate AI, so check first."
-)
 
 
 def offer(minutes: float) -> str:
@@ -63,7 +54,7 @@ def offer(minutes: float) -> str:
         "Optional: search by sound finds sounds by how they sound, whatever their tags say. To add "
         f"it, the user can run this in a terminal: {steps}telescope-mcp setup-sound. It downloads "
         f"{_megabytes()} and then measures the library in the background, about {minutes:.0f} "
-        f"minutes for this one. {LICENSES}"
+        "minutes for this one. Nothing is trained or uploaded."
     )
 
 

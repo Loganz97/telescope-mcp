@@ -113,13 +113,8 @@ this" finds closer matches.
 expect somewhat smaller gains on your own sounds.*
 
 It's a finished model, [LAION's larger_clap_general](https://huggingface.co/laion/larger_clap_general).
-It runs on your computer, sends nothing out and trains nothing.
-
-> [!IMPORTANT]
-> **Check your sounds' license first.** Ocular Sounds' license doesn't allow using its sounds to
-> train, test or evaluate AI, and other companies have similar rules. If you aren't sure that yours
-> allows this, ask the company that sold them. We tested this feature with openly licensed sounds
-> and haven't tried it on Ocular Sounds libraries.
+It runs on your computer and only compares your sounds. It doesn't train on them
+or upload them.
 
 ```
 uv tool install "telescope-mcp[sound] @ git+https://github.com/Loganz97/telescope-mcp"

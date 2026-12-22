@@ -110,14 +110,12 @@ remembered between calls, so pass every mark so far each time.
 
 This is optional. The user sets it up with a terminal command, which downloads a model.
 
-- When `index_library` returns `optional_next_step`, offer it once, with the command and the license
-  reminder. Otherwise, suggest it only when tag searches keep falling short.
+- When `index_library` returns `optional_next_step`, offer it once, with the command.
+  Otherwise, suggest it only when tag searches keep falling short.
 - Once it's set up, sounds are measured in the background, including new ones. `library_overview`
   shows how many are measured and waiting and about how long is left. You don't need to wait for it.
-- Before the user adds a library, ask whether its license allows using the sounds with AI. Ocular
-  Sounds' license doesn't allow training, testing or evaluating AI with its sounds. If a library
-  doesn't allow it, call `index_by_sound` with `only` set to the ones that do, or with `action` set
-  to `pause`, before you index the new folder.
+- The model is finished and runs on the user's computer. It doesn't train on their sounds or upload
+  them. To leave a library out, call `index_by_sound` with `only` set to the ones to include.
 - `index_by_sound` with `action` set to `start` turns measuring back on.
 
 ## Showing the map

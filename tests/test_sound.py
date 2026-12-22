@@ -471,7 +471,7 @@ def test_a_first_library_offers_search_by_sound_once(tones, launched, monkeypatc
     write_wav(tones.parent / "More" / "New.wav")
     offer = background.after_indexing(library.index_library(str(tones.parent / "More")))
     line = offer["optional_next_step"]
-    assert "setup-sound" in line and "MB" in line and "minutes" in line and "license" in line
+    assert "setup-sound" in line and "MB" in line and "minutes" in line
     write_wav(tones / "Low" / "Another.wav")
     for _ in range(2):
         assert "optional_next_step" not in background.after_indexing(library.index_library())

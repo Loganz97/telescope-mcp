@@ -61,7 +61,7 @@ def index_library(
     With no arguments it rescans every indexed folder. The first time, it picks up the folders set
     in Telescope. Call it after the user adds sounds, unzips a library or reconnects a drive.
 
-    If the result has optional_next_step, offer it to the user once, with the license reminder.
+    If the result has optional_next_step, offer it to the user once.
     """
     return background.after_indexing(library.index_library(add_folder, remove_folder))
 

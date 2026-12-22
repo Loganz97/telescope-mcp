@@ -108,8 +108,7 @@ def index_by_sound(
     Once the user has set this up, new sounds are measured in the background without asking, so
     this is only for pausing, starting again or choosing which sounds to include. library_overview
     shows the progress. A finished AI model does the work on the user's computer. Nothing is sent
-    out or trained. Some sound licenses don't allow using the sounds with AI, so ask the user before
-    you include more of them. If the model isn't set up, the error has the command for the user.
+    out or trained. If the model isn't set up, the error has the command for the user.
     """
     sound_model.require()
     background.change(automatic=action == "start", only=only)

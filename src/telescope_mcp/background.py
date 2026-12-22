@@ -258,8 +258,6 @@ def after_indexing(result: dict[str, Any]) -> dict[str, Any]:
             result["search_by_sound"] = {
                 **progress,
                 "state": "measuring in the background",
-                "note": "If new sounds have a license that doesn't allow using them with AI, call "
-                "index_by_sound with action pause.",
             }
     elif any(scan["added"] for scan in result["scanned"]):
         with library.connect() as db:
