@@ -117,7 +117,7 @@ real takes sound better than processed copies.
 ### Telescope's own tools (Windows)
 
 On Windows, `use_telescope_tools` runs the Telescope app's own Distance, Variation, Normalize,
-Fade In, Fade Out and Reverse, so the result is exactly what the app makes. Prefer it for those
+Fade In and Fade Out, so the result is exactly what the app makes. Prefer it for those
 effects whenever it's listed. It opens a copy of Telescope out of sight, with its own settings, so
 the user's Telescope, library and originals stay as they are, and nothing shows on the screen.
 

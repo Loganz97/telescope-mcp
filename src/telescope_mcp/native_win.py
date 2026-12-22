@@ -4,8 +4,9 @@ Nothing here can reach the user's screen: Telescope runs on a desktop of its own
 shown (no SwitchDesktop), with a private profile, so the user's own Telescope, settings and
 library are never touched and the user may keep using Telescope meanwhile. Every click is a mouse
 message posted to Telescope's window, which moves no pointer and takes no focus. The app is muted
-before it plays anything, and it is closed after a short idle time, when the server exits, and, by
-a job object, if the server crashes.
+only while it works and is frozen the rest of the time, so it can't be heard and the user's own
+copy doesn't start muted. It is closed after a short idle time, when the server exits, and, by a
+job object, if the server crashes.
 """
 
 # ruff: noqa: RUF012  (ctypes structure tables are class lists by design)
@@ -14,7 +15,6 @@ from __future__ import annotations
 import atexit
 import contextlib
 import ctypes
-import json
 import os
 import queue
 import shutil
@@ -71,6 +71,9 @@ kernel32.CloseHandle.argtypes = [W.HANDLE]
 kernel32.TerminateProcess.argtypes = [W.HANDLE, W.UINT]
 kernel32.TerminateJobObject.argtypes = [W.HANDLE, W.UINT]
 kernel32.ResumeThread.argtypes = [W.HANDLE]
+ntdll = ctypes.WinDLL("ntdll")
+ntdll.NtSuspendProcess.argtypes = [W.HANDLE]
+ntdll.NtResumeProcess.argtypes = [W.HANDLE]
 kernel32.AssignProcessToJobObject.argtypes = [W.HANDLE, W.HANDLE]
 kernel32.SetInformationJobObject.argtypes = [W.HANDLE, ctypes.c_int, ctypes.c_void_p, W.DWORD]
 
@@ -179,6 +182,23 @@ def file_version(path: Path) -> str:
     return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}"
 
 
+def file_company(path: Path) -> str:
+    """The company name in a program's version details."""
+    size = version_dll.GetFileVersionInfoSizeW(str(path), None)
+    buffer = ctypes.create_string_buffer(size or 1)
+    if not size or not version_dll.GetFileVersionInfoW(str(path), 0, size, buffer):
+        return ""
+    info, length = ctypes.c_void_p(), W.UINT()
+    found = ctypes.byref(info), ctypes.byref(length)
+    if not version_dll.VerQueryValueW(buffer, "\\VarFileInfo\\Translation", *found):
+        return ""
+    language, codepage = struct.unpack("<HH", ctypes.string_at(info.value, 4))
+    name = f"\\StringFileInfo\\{language:04x}{codepage:04x}\\CompanyName"
+    if not version_dll.VerQueryValueW(buffer, name, *found):
+        return ""
+    return ctypes.wstring_at(info.value, length.value).rstrip("\0")
+
+
 # ---------- processes, desktop and job ----------
 
 
@@ -229,7 +249,12 @@ def _spawn(exe: Path, desktop: str, env: dict[str, str], job: int) -> tuple[int,
     if not kernel32.CreateProcessW(None, ctypes.create_unicode_buffer(f'"{exe}"'), None, None, False,
                                    flags, block, str(exe.parent), ctypes.byref(si), ctypes.byref(pi)):  # fmt: skip
         raise AppError(f"Couldn't start Telescope ({ctypes.get_last_error()}).")
-    kernel32.AssignProcessToJobObject(job, pi.hProcess)  # the app can't outlive this server
+    if not kernel32.AssignProcessToJobObject(job, pi.hProcess):
+        # without the job, the app could outlive this server
+        kernel32.TerminateProcess(pi.hProcess, 1)
+        kernel32.CloseHandle(pi.hThread)
+        kernel32.CloseHandle(pi.hProcess)
+        raise AppError("Couldn't tie Telescope to this server, so it wasn't started.")
     kernel32.ResumeThread(pi.hThread)
     kernel32.CloseHandle(pi.hThread)
     return pi.hProcess, pi.dwProcessId
@@ -373,7 +398,8 @@ class Session:
     """One hidden copy of Telescope, driven from a thread that lives on its private desktop."""
 
     _current: Session | None = None
-    _guard = threading.Lock()
+    # Held for a whole pass and for closing, so nothing closes the app under a pass.
+    in_use = threading.RLock()
 
     def __init__(self, exe: Path):
         self.exe = exe
@@ -388,19 +414,21 @@ class Session:
         self.started = threading.Event()
         self.start_error: BaseException | None = None
         self.distance_on: bool | None = None
+        self.frozen = False
+        self.others: set[int] = set()  # Telescope copies that were open before ours was muted
 
-    # The server calls these from any thread.
+    # The server calls these from any thread, holding `in_use`.
 
     @classmethod
     def get(cls) -> Session:
-        with cls._guard:
-            if cls._current and cls._current.alive():
-                return cls._current
-            exe = native.find_app()
-            session = cls(exe)
-            session.start()
-            cls._current = session
-            return session
+        if cls._current and cls._current.alive():
+            return cls._current
+        if cls._current:
+            cls._current.close()  # the app went away by itself
+        session = cls(native.find_app())
+        session.start()
+        cls._current = session
+        return session
 
     def alive(self) -> bool:
         return bool(self.process) and kernel32.WaitForSingleObject(self.process, 0) == 0x102
@@ -417,6 +445,7 @@ class Session:
             if not self.desktop:
                 raise AppError(f"Couldn't make a private desktop ({ctypes.get_last_error()}).")
             self.job = _kill_on_close_job()
+            self.others = telescope_pids()
             self.process, self.pid = _spawn(self.exe, f"WinSta0\\{name}", env, self.job)
             self.thread = threading.Thread(target=self._serve, name="telescope-app", daemon=True)
             self.thread.start()
@@ -425,6 +454,7 @@ class Session:
                 raise self.start_error
             if not self.started.is_set():
                 raise AppError("Telescope took too long to open.")
+            self.freeze()
         except BaseException:
             self.close()
             raise
@@ -435,38 +465,72 @@ class Session:
     ) -> tuple[Path, list[dict | None]]:
         if self.idle:
             self.idle.cancel()
+            self.idle = None
         done: queue.Queue = queue.Queue()
-        self.jobs.put((self._pass, (source, steps, work), done))
         try:
-            ok, value = done.get(timeout=120)
-        except queue.Empty:
-            self.close()
-            raise AppError("Telescope stopped responding, so it was closed. Try again.") from None
-        self.idle = threading.Timer(IDLE_SECONDS, self.close)
+            self.thaw()
+            self.jobs.put((self._pass, (source, steps, work), done))
+            try:
+                ok, value = done.get(timeout=120)
+            except queue.Empty:
+                raise AppError(
+                    "Telescope stopped responding, so it was closed. Try again."
+                ) from None
+            if not ok:
+                raise value
+            self.freeze()
+        except BaseException:
+            self.close()  # start clean next time
+            raise
+        self.idle = threading.Timer(IDLE_SECONDS, self._close_if_idle)
         self.idle.daemon = True
         self.idle.start()
-        if not ok:
-            self.close()  # start clean next time
-            raise value
         return value
+
+    def _close_if_idle(self) -> None:
+        with Session.in_use:
+            if self.idle is threading.current_thread():  # no pass has started since
+                self.close()
+
+    def thaw(self) -> None:
+        """Mute the app, then let it run."""
+        from . import native_audio
+
+        if self.frozen:
+            self.others = telescope_pids() - {self.pid}
+            native_audio.mute(self.pid)
+            ntdll.NtResumeProcess(self.process)
+            self.frozen = False
+
+    def freeze(self) -> None:
+        """Pause the whole app, then undo the mute. A paused app can't play anything, and Windows
+        would otherwise start the user's next Telescope muted too."""
+        from . import native_audio
+
+        if not self.frozen:
+            if ntdll.NtSuspendProcess(self.process) < 0:
+                raise AppError("Couldn't pause Telescope between edits.")
+            self.frozen = True
+        native_audio.unmute(self.pid)
+        for pid in telescope_pids() - self.others - {self.pid}:
+            native_audio.unmute(pid)  # opened during a pass, so it started with our mute
 
     def close(self) -> None:
         if self.idle:
             self.idle.cancel()
-        if self.thread and self.thread.is_alive():
-            done: queue.Queue = queue.Queue()
-            self.jobs.put((self._quit, (), done))
-            try:
-                done.get(timeout=30)
-            except queue.Empty:
-                pass
-            self.jobs.put(None)
-            self.thread.join(5)
+        atexit.unregister(self.close)
+        if self.alive():
+            with contextlib.suppress(Exception):
+                self.freeze()  # its settings and library are its own, so nothing needs saving
         if self.job:
-            kernel32.TerminateJobObject(self.job, 0)  # only if it's still there
+            kernel32.TerminateJobObject(self.job, 0)
             kernel32.CloseHandle(self.job)
             self.job = 0
+        if self.thread:
+            self.jobs.put(None)
+            self.thread.join(5)
         if self.process:
+            kernel32.WaitForSingleObject(self.process, 5000)
             kernel32.CloseHandle(self.process)
             self.process = 0
         if self.desktop:
@@ -505,10 +569,6 @@ class Session:
 
     def _pass(self, source: Path, steps: list[Any], work: Path):
         return self.ui.run_pass(source, steps, work)
-
-    def _quit(self) -> None:
-        with contextlib.suppress(Exception):
-            self.ui.quit()
 
 
 class _UI:
@@ -621,7 +681,7 @@ class _UI:
             self.press(name, root, hwnd)  # a click can be lost while the app is busy
             return wait_for(done, timeout * 2, what or name)
 
-    # --- opening and closing ---
+    # --- opening ---
 
     def open(self) -> None:
         def main():
@@ -637,28 +697,6 @@ class _UI:
 
         # the app opens its audio output a moment after its window
         wait_for(lambda: native_audio.mute(self.s.pid) or True, 15, "its audio to open", 0.3)
-
-    def quit(self) -> None:
-        from . import native_audio
-
-        try:
-            self._close_dialogs()
-            self.undo_all()
-        finally:
-            native_audio.unmute(self.s.pid)
-            user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
-            kernel32.WaitForSingleObject(self.s.process, 15000)
-
-    def _close_dialogs(self) -> None:
-        for hwnd in _windows_of(self.s.pid):
-            if _class_name(hwnd) == "#32770":
-                user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
-        for name in ("CANCEL", "CLOSE"):
-            for hwnd in _windows_of(self.s.pid):
-                with contextlib.suppress(Exception):
-                    root = self.uia.ElementFromHandle(hwnd)
-                    if self.find(root, name):
-                        self.press(name, root, hwnd)
 
     # --- one pass ---
 
@@ -1006,12 +1044,18 @@ class Driver:
     """What `native.run_steps` uses: one pass at a time through the shared hidden app."""
 
     def __init__(self):
-        self.session = Session.get()
-        self.version = self.session.version
+        with self._turn():
+            self.version = Session.get().version
 
     def run_pass(self, source: Path, steps: list[Any], work: Path):
-        return self.session.run_pass(source, steps, work)
+        with self._turn():
+            return Session.get().run_pass(source, steps, work)
 
-
-def json_safe(value: Any) -> Any:
-    return json.loads(json.dumps(value, default=str))
+    @contextlib.contextmanager
+    def _turn(self):
+        if not Session.in_use.acquire(timeout=150):
+            raise AppError("Telescope is busy with another sound. Try again in a minute.")
+        try:
+            yield
+        finally:
+            Session.in_use.release()

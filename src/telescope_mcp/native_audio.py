@@ -2,7 +2,7 @@
 
 Selecting a sound in Telescope plays it, so the hidden copy must stay silent. This touches only the
 sessions owned by that one process, never the system volume or another program. Windows remembers
-a mute for Telescope.exe across launches, so it's undone before the hidden copy closes.
+a mute for Telescope.exe across launches, so it's undone whenever the hidden copy isn't working.
 """
 
 # ruff: noqa: RUF012  (COM interface tables are class lists by design)

@@ -26,14 +26,14 @@ def ramp(n, start, end):
 
 def test_steps_are_grouped_so_distance_and_variation_end_a_pass():
     plan = steps(
-        {"type": "reverse"},
+        {"type": "fade_in"},
         {"type": "distance", "distance": 30},
         {"type": "normalize"},
         {"type": "variation"},
         {"type": "fade_out"},
     )
     assert [[s.type for s in group] for group in native.group_steps(plan)] == [
-        ["reverse", "distance"],
+        ["fade_in", "distance"],
         ["normalize", "variation"],
         ["fade_out"],
     ]
@@ -48,20 +48,19 @@ def test_unknown_or_out_of_range_options_are_refused():
         steps({"type": "fade_in", "seconds": 2})
 
 
-@pytest.mark.parametrize("kind", ["normalize", "reverse", "fade_in", "fade_out"])
+@pytest.mark.parametrize("kind", ["normalize", "fade_in", "fade_out"])
 def test_exact_edits_pass_when_right_and_fail_when_wrong(kind):
     before = tone(1.0, level=0.3).astype(np.float64)
     n = before.shape[1]
     right = {
         "normalize": before / np.abs(before).max(),
-        "reverse": before[:, ::-1],
         # the app's own fades drift about 1% of full gain on long sounds; that still passes
         "fade_in": before * ramp(n, 0, 0.99),
         "fade_out": before * ramp(n, 1, 0.011),
     }[kind]
     (step,) = steps({"type": kind})
     native.check_step(step, before, right, RATE, RATE)
-    wrong = right * 0.9 if kind != "reverse" else before
+    wrong = right * 0.9
     with pytest.raises(TelescopeError, match="came out wrong"):
         native.check_step(step, before, wrong, RATE, RATE)
     with pytest.raises(TelescopeError):
@@ -93,6 +92,8 @@ def test_distance_settings_must_read_back_as_asked():
     )
     good = {"distance": 60.0, "pan": -40, "reverb": True, "room_size": 70.0}
     native.check_step(step, before, before * 0.3, RATE, RATE, good)
+    with pytest.raises(TelescopeError, match="didn't change"):
+        native.check_step(step, before, before, RATE, RATE, good)
     for change in ({"distance": 50.0}, {"pan": 0}, {"reverb": False}, {"room_size": 40.0}):
         with pytest.raises(TelescopeError):
             native.check_step(step, before, before * 0.3, RATE, RATE, good | change)
@@ -125,6 +126,10 @@ def test_finding_the_app(tmp_path, monkeypatch):
     exe.parent.mkdir()
     exe.write_bytes(b"MZ")
     monkeypatch.delenv("TELESCOPE_APP", raising=False)
+    if sys.platform == "win32":  # a file with the right name but no maker is never run
+        with pytest.raises(TelescopeError, match="Couldn't find Telescope"):
+            native.find_app([exe])
+    monkeypatch.setattr(native, "_is_oculars", lambda path: True)
     assert native.find_app([tmp_path / "missing.exe", exe]) == exe
     with pytest.raises(TelescopeError, match="Couldn't find Telescope"):
         native.find_app([tmp_path / "missing.exe"])
@@ -157,7 +162,7 @@ class FakeApp:
         data = data.T
         settings = []
         for step in group:
-            if step.type in ("reverse", "normalize", "fade_in", "fade_out"):
+            if step.type in ("normalize", "fade_in", "fade_out"):
                 data = native._simulate(step, data)
                 settings.append(None)
             elif step.type == "distance":
@@ -197,14 +202,14 @@ def test_a_whole_call_keeps_the_tags_and_reports_the_app(sounds, tmp_path):
     assert source.read_bytes() == before
     assert not list((tmp_path / "home" / "telescope-app" / "passes").iterdir())
     # the result can go through the app again
-    native.run_steps(result["path"], steps({"type": "reverse"}), None, None, lambda: FakeApp())
+    native.run_steps(result["path"], steps({"type": "fade_in"}), None, None, lambda: FakeApp())
 
 
 def test_a_wrong_file_from_the_app_is_never_returned(sounds, tmp_path):
     source = next(sounds.rglob("*Abyss*"))
     with pytest.raises(TelescopeError, match="came out wrong"):
         native.run_steps(
-            str(source), steps({"type": "reverse"}), None, None, lambda: FakeApp("wrong sound")
+            str(source), steps({"type": "fade_in"}), None, None, lambda: FakeApp("wrong sound")
         )
     exports = tmp_path / "exports"
     assert not exports.exists() or not list(exports.iterdir())
@@ -214,9 +219,9 @@ def test_only_indexed_wav_files_are_taken(sounds, tmp_path):
     stray = tmp_path / "stray.wav"
     soundfile.write(stray, tone().T, RATE)
     with pytest.raises(TelescopeError, match="isn't in the index"):
-        native.run_steps(str(stray), steps({"type": "reverse"}), None, None, FakeApp)
+        native.run_steps(str(stray), steps({"type": "fade_in"}), None, None, FakeApp)
     with pytest.raises(TelescopeError, match="at most"):
-        native.run_steps(1, steps(*[{"type": "reverse"}] * 5), None, None, FakeApp)
+        native.run_steps(1, steps(*[{"type": "fade_in"}] * 5), None, None, FakeApp)
 
 
 def test_registered_only_on_windows_and_the_app_code_stays_off_other_systems():

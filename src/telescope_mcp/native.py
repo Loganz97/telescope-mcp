@@ -77,22 +77,12 @@ class NativeFadeOut(_Step):
     type: Literal["fade_out"]
 
 
-class NativeReverse(_Step):
-    type: Literal["reverse"]
-
-
 NativeStep = Annotated[
-    NativeDistance
-    | NativeVariation
-    | NativeNormalize
-    | NativeFadeIn
-    | NativeFadeOut
-    | NativeReverse,
+    NativeDistance | NativeVariation | NativeNormalize | NativeFadeIn | NativeFadeOut,
     Field(discriminator="type"),
 ]
 
-EDIT_BUTTONS = {"normalize": "NORMALIZE", "fade_in": "FADE IN", "fade_out": "FADE OUT",
-                "reverse": "REVERSE"}  # fmt: skip
+EDIT_BUTTONS = {"normalize": "NORMALIZE", "fade_in": "FADE IN", "fade_out": "FADE OUT"}  # fmt: skip
 
 
 def group_steps(steps: list[Any]) -> list[list[Any]]:
@@ -122,20 +112,13 @@ def check_step(step: Any, before: np.ndarray, after: np.ndarray, rate_in: int, r
     if not np.isfinite(after).all() or audio._peak(after) < 1e-5:
         _fail(f"{step.type} (silent)")
     kind = step.type
-    if (
-        kind in ("normalize", "reverse", "fade_in", "fade_out")
-        and after.shape[1] != before.shape[1]
-    ):
+    if kind in ("normalize", "fade_in", "fade_out") and after.shape[1] != before.shape[1]:
         _fail(f"{kind} (length changed)")
     if kind == "normalize":
         gain = audio._peak(after) / max(audio._peak(before), 1e-12)
         if np.abs(after - before * gain).max() > 2e-3 or abs(audio._peak(after) - 1) > 0.01:
             _fail("normalize")
         return {"peak_db": audio.to_db(audio._peak(after))}
-    if kind == "reverse":
-        if np.abs(after - before[:, ::-1]).max() > 2e-3:
-            _fail("reverse")
-        return {}
     if kind in ("fade_in", "fade_out"):
         # The app's fade is a straight gain line that can drift about 1% of full gain on long
         # sounds, so fit the line instead of assuming one. A filter, a limiter or the wrong sound
@@ -165,6 +148,8 @@ def check_step(step: Any, before: np.ndarray, after: np.ndarray, rate_in: int, r
                 _fail("distance (the pad didn't take the position)")
             if settings["reverb"] != step.reverb or abs(settings["room_size"] - step.room_size) > 1:
                 _fail("distance (the reverb settings didn't take)")
+        if step.distance >= 10 and np.abs(after - before).max() < 1e-4:
+            _fail("distance (the sound didn't change)")
         return {}
     if kind == "variation":
         if settings is not None:
@@ -223,7 +208,17 @@ def candidate_paths(
     return found
 
 
+def _is_oculars(path: Path) -> bool:
+    if sys.platform != "win32":
+        return True
+    from . import native_win
+
+    return "ocular" in native_win.file_company(path).lower()
+
+
 def find_app(paths: Iterable[Path] | None = None) -> Path:
+    """The first Telescope.exe that names Ocular Sounds as its maker. A path the user set in
+    TELESCOPE_APP is taken as it is."""
     if paths is None:
         if sys.platform == "win32":
             from . import native_win
@@ -231,10 +226,10 @@ def find_app(paths: Iterable[Path] | None = None) -> Path:
             paths = candidate_paths(native_win.running_app_paths, native_win.shortcut_targets)
         else:
             paths = candidate_paths()
-    tried = []
     for path in paths:
-        tried.append(str(path))
-        if path.is_file() and path.suffix.lower() == ".exe":
+        if not path.is_file() or path.suffix.lower() != ".exe":
+            continue
+        if os.environ.get("TELESCOPE_APP") or _is_oculars(path):
             return path
     if os.environ.get("TELESCOPE_APP"):
         raise TelescopeError(
@@ -322,8 +317,6 @@ def run_steps(sound: int | str, steps: list[Any], output_name: str | None, outpu
 
 def _simulate(step: Any, data: np.ndarray) -> np.ndarray:
     """What an exact edit gives, to check a pass with several edits in it."""
-    if step.type == "reverse":
-        return data[:, ::-1]
     if step.type == "normalize":
         return data / max(audio._peak(data), 1e-12)
     n = data.shape[1]

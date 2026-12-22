@@ -78,7 +78,7 @@ terminal.
 
 ## How it finds your sounds
 
-**It doesn't matter where Telescope is installed.** The server never opens the app. It reads the
+**It doesn't matter where Telescope is installed.** The server finds it by itself. It reads the
 list of folders you've added there, so in most cases you don't have to point it at anything.
 
 | Your setup | What to do |
@@ -206,16 +206,26 @@ Night scene v01/
 
 ## How it relates to Telescope
 
-Telescope 1.2.0 has no command line or API, so this project does its own processing. This server
-reads Telescope's folder list and collections, never writes to them, and does its own
-searching and editing.
+Telescope 1.2.0 has no command line or API. This server reads Telescope's folder list and
+collections, never writes to them, and does its own searching. Edits can run in two ways.
 
-- **Close to Telescope:** Normalize uses the same -0.5 dB target. Trim, fades and reverse do the
-  same jobs as in the app.
-- **Distance:** ours follows Telescope's measured volume and tone closely at every distance we
-  compared. Its room reverb is our own and will sound different.
-- **Variation:** ours follows the same ideas and controls, but it will sound different.
-- **Not included:** Variation's Melodic mode and Humanize option, and the metadata editor.
+**With Telescope's own tools, on Windows.** `use_telescope_tools` runs the app's Distance, Variation,
+Normalize, Fade In and Fade Out, so you get what the app makes. It opens a second copy of Telescope
+out of sight, with its own settings, and checks every file before handing it over. You can keep
+using your own Telescope while it works. This depends on the app's buttons staying the same, so a
+Telescope update could break it. If it fails, the assistant uses the tools below.
+
+**With this server's own tools, on any system.** They work without Telescope:
+
+- **Normalize** sets the loudest peak to -0.5 dB, and you can change that. In our tests, Telescope's
+  own Normalize set it to 0 dB.
+- **Fades** can be any length. Telescope's run across the whole sound here.
+- **Distance** follows Telescope's measured volume and tone closely at every distance we compared.
+  Its room reverb is our own and will sound different.
+- **Variation** follows the same ideas and controls, but it will sound different. It has no Melodic
+  mode or Humanize option.
+
+Telescope's metadata editor isn't included in either.
 
 ## License
 

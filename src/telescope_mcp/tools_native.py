@@ -32,7 +32,7 @@ def use_telescope_tools(
     output_name: OutputName = None,
     output_folder: OutputFolder = None,
 ) -> dict[str, Any]:
-    """Run Telescope's own Distance, Variation, Normalize, Fade In, Fade Out or Reverse on a sound,
+    """Run Telescope's own Distance, Variation, Normalize, Fade In or Fade Out on a sound,
     so the result is exactly what the Telescope app makes. The app runs out of sight, on its own
     settings, and never touches the user's Telescope, library or original files. Each call takes
     about 7 to 18 s per Distance or Variation step. Every result is checked before it's returned;
