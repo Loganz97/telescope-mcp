@@ -23,6 +23,9 @@ def main() -> None:
     find.add_argument("query", nargs="+")
     find.add_argument("--limit", type=int, default=20)
     commands.add_parser("status", help="show what's indexed")
+    chart = commands.add_parser("map", help="show the library as a map in the browser")
+    chart.add_argument("--look", choices=["atlas", "desk", "pads"], default="atlas")
+    chart.add_argument("--no-open", action="store_true", help="only write the page")
     tools = commands.add_parser("tools", help="list every tool, or show one tool's options")
     tools.add_argument("name", nargs="?")
     call = commands.add_parser("call", help="run any tool, with its options as JSON")
@@ -47,6 +50,10 @@ def main() -> None:
             result = library.index_library(args.folder)
         elif args.command == "search":
             result = library.search(" ".join(args.query), limit=args.limit)
+        elif args.command == "map":
+            from . import soundmap
+
+            result = soundmap.show(args.look, open_page=not args.no_open)
         else:
             result = library.status()
     except TelescopeError as error:

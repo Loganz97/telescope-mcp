@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@SCRIPT@'; style-src 'unsafe-inline'; media-src file: 'self'">
+<title>Sound map</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --field: light-dark(oklch(.965 .006 230), oklch(.185 .014 240));
+  --panel: light-dark(oklch(.995 .002 230), oklch(.235 .014 240));
+  --well: light-dark(oklch(.955 .006 230), oklch(.195 .012 240));
+  --hover: light-dark(oklch(.94 .008 230), oklch(.285 .015 240));
+  --ink: light-dark(oklch(.25 .02 240), oklch(.94 .006 230));
+  --dim: light-dark(oklch(.47 .018 240), oklch(.74 .012 230));
+  --line: light-dark(oklch(.88 .01 235), oklch(.33 .015 240));
+  --edge: light-dark(oklch(.62 .015 240), oklch(.56 .015 240));
+  --focus: light-dark(oklch(.5 .13 245), oklch(.78 .1 235));
+  --play: light-dark(oklch(.58 .14 50), oklch(.82 .13 75));
+  --on-play: light-dark(oklch(1 0 0), oklch(.22 .03 75));
+  --dot: light-dark(oklch(.5 .02 240), oklch(.73 .015 235));
+  --shade: light-dark(oklch(.45 .05 245 / .2), oklch(.1 .03 245 / .55));
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --place: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; margin: 0 }
+html, body { height: 100% }
+body {
+  background: var(--field); color: var(--ink); font: 13px/1.4 var(--sans);
+  overflow: hidden; display: grid; -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit }
+button {
+  background: none; border: 0; border-radius: 8px; height: 32px; padding: 0 10px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  transition: background-color .15s var(--ease), color .15s var(--ease);
+}
+button:hover { background: var(--hover) }
+button[aria-pressed=true], button[aria-expanded=true]:not(.group) { background: var(--ink); color: var(--panel) }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none }
+[hidden] { display: none !important }
+.icon { width: 32px; padding: 0 }
+.panel {
+  background: var(--panel); border-radius: 12px; padding: 4px;
+  box-shadow: 0 0 0 1px var(--line), 0 2px 6px var(--shade), 0 10px 28px var(--shade);
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+#stage { position: relative; min-width: 0; min-height: 0; overflow: hidden }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block }
+canvas.over { cursor: pointer }
+canvas.drag { cursor: grabbing }
+canvas.draw { cursor: crosshair }
+canvas:focus-visible { outline-offset: -3px }
+
+#find { display: flex; align-items: center; gap: 4px }
+#search { position: relative; flex: 1; display: flex; align-items: center }
+#search svg { position: absolute; left: 9px; color: var(--dim); pointer-events: none }
+#query { width: 100%; height: 32px; border-radius: 8px; border: 1px solid var(--edge); background: var(--well); padding: 0 8px 0 32px }
+#query::placeholder { color: var(--dim); opacity: 1 }
+#query::-webkit-search-cancel-button { cursor: pointer }
+#count { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums }
+.anchor { position: relative }
+#tools { display: flex; align-items: center; gap: 2px }
+#mode { display: flex; gap: 2px; background: var(--well); border-radius: 8px; padding: 2px; margin-right: 8px }
+#mode button { height: 28px; border-radius: 6px }
+
+.menu {
+  position: absolute; z-index: 5; padding: 12px; width: 268px; max-height: min(60vh, 460px); overflow: auto;
+  opacity: 0; visibility: hidden; transform: scale(.94); transform-origin: var(--from);
+  transition: transform .17s var(--ease), opacity .12s var(--ease), visibility 0s .17s;
+}
+.menu.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s }
+.menu h2 { font-size: 13px; font-weight: 600; margin-bottom: 4px }
+.menu fieldset { border: 0; padding: 0; margin-bottom: 12px }
+.menu legend { font-weight: 600; padding: 0 0 4px }
+.menu label { display: flex; gap: 8px; align-items: center; min-height: 28px; border-radius: 6px; padding: 0 6px; margin: 0 -6px; cursor: pointer }
+.menu label:hover { background: var(--hover) }
+.menu label span:last-child { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums }
+input[type=checkbox] { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; flex: none; cursor: pointer }
+#filter-menu { top: calc(100% + 8px); left: 0; --from: 24px top }
+#keys-menu { top: calc(100% + 8px); right: 0; --from: calc(100% - 50px) top }
+#keys-menu dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px }
+#keys-menu dt { font-weight: 600 }
+#keys-menu dd { color: var(--dim) }
+#picks { display: flex; gap: 2px }
+#picks-menu { right: 0; bottom: calc(100% + 8px); --from: calc(100% - 60px) bottom }
+#picks-menu li { display: flex; align-items: center; gap: 4px }
+#picks-menu li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 }
+ul { list-style: none; padding: 0 }
+
+#card { min-width: 0 }
+#now { display: flex; gap: 10px; align-items: center }
+#play { width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--play); color: var(--on-play); flex: none }
+#play:hover { background: color-mix(in oklab, var(--play), var(--ink) 12%) }
+#play svg { fill: currentColor; stroke-width: 1 }
+#about { min-width: 0; flex: 1 }
+#title { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#where { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#say { color: var(--ink); padding: 8px 0 0; overflow-wrap: anywhere }
+#say:empty { display: none }
+#track { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 10px }
+#track i { display: block; height: 100%; background: var(--play); transform: scaleX(0); transform-origin: left }
+#near h2 { font-size: 13px; font-weight: 600; margin: 12px 0 2px }
+#near button { width: 100%; height: 28px; justify-content: flex-start; padding: 0 6px; border-radius: 6px }
+#near li { min-width: 0 }
+#near b { font-weight: 400; color: var(--dim); width: 10px; font-variant-numeric: tabular-nums }
+#near span { overflow: hidden; text-overflow: ellipsis }
+#near i { font-style: normal; margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums }
+#tip {
+  position: absolute; left: 0; top: 0; pointer-events: none; padding: 6px 10px; max-width: 300px; border-radius: 8px;
+  opacity: 0; transition: opacity .1s var(--ease); z-index: 3;
+}
+#tip.on { opacity: 1 }
+#tip p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#tip p + p { color: var(--dim) }
+
+/* Atlas: the map fills the window and the controls float over its edges. */
+[data-look=atlas] { grid-template: 1fr / 1fr }
+[data-look=atlas] :is(#stage, #find, #tools, #card, #picks) { grid-area: 1 / 1 }
+[data-look=atlas] :is(#find, #tools, #card, #picks) { z-index: 2; margin: 16px }
+[data-look=atlas] #find { align-self: start; justify-self: start; width: min(440px, calc(100vw - 32px)) }
+[data-look=atlas] #tools { align-self: start; justify-self: end }
+[data-look=atlas] #card { align-self: end; justify-self: start; width: 300px; padding: 12px }
+[data-look=atlas] #picks { align-self: end; justify-self: end }
+[data-look=atlas] #count { padding: 0 8px }
+
+/* Desk: a list of groups and their sounds beside the map, always showing the same thing. */
+[data-look=desk] { grid-template: auto 1fr auto / 340px 1fr; --field: light-dark(oklch(.985 .002 240), oklch(.18 .005 250)); --panel: light-dark(oklch(.965 .003 240), oklch(.225 .006 250)) }
+[data-look=desk] #stage { grid-area: 1 / 2 / 4 / 3 }
+[data-look=desk] #find { grid-area: 1 / 1; padding: 12px 12px 8px; flex-wrap: wrap }
+[data-look=desk] #count { width: 100%; padding: 6px 2px 0 }
+[data-look=desk] #tree { grid-area: 2 / 1; overflow: auto; padding: 0 8px 8px; scrollbar-width: thin }
+[data-look=desk] #card { grid-area: 3 / 1; padding: 12px; border-top: 1px solid var(--line) }
+[data-look=desk] :is(#find, #tree, #card) { background: var(--panel); border-radius: 0; box-shadow: none }
+[data-look=desk] :is(#tools, #picks) { grid-area: 1 / 2 / 4 / 3; z-index: 2; margin: 12px; justify-self: end }
+[data-look=desk] #tools { align-self: start }
+[data-look=desk] #picks { align-self: end }
+[data-look=desk] .panel { --panel: light-dark(oklch(.995 .002 240), oklch(.25 .007 250)) }
+[data-look=desk] #near ul { max-height: 116px; overflow: hidden auto; scrollbar-width: thin }
+#tree .group { width: 100%; justify-content: flex-start; height: 32px; padding: 0 8px; font-weight: 600 }
+#tree .group svg { width: 12px; height: 12px; transition: transform .17s var(--ease); color: var(--dim) }
+#tree .group[aria-expanded=true] svg { transform: rotate(90deg) }
+#tree .group.none { font-weight: 400; color: var(--dim) }
+#tree .group span { overflow: hidden; text-overflow: ellipsis }
+#tree .group i, #tree li i { margin-left: auto; font-style: normal; font-weight: 400; color: var(--dim); font-variant-numeric: tabular-nums }
+#tree ul { margin-bottom: 8px }
+#tree li { scroll-margin: 64px; display: flex; align-items: center; padding-left: 26px; border-radius: 6px }
+#tree li:hover { background: var(--hover) }
+#tree li button { flex: 1; min-width: 0; height: 28px; justify-content: flex-start; padding: 0 8px; background: none }
+#tree li span { overflow: hidden; text-overflow: ellipsis }
+#tree li.now { background: color-mix(in oklab, var(--play) 20%, transparent) }
+#tree li.now button { font-weight: 600 }
+
+/* Pads: every sound is a pad of the same size, in blocks, with a transport along the bottom. */
+[data-look=pads] { grid-template: auto 1fr auto / 1fr auto; --field: light-dark(oklch(.93 .005 250), oklch(.16 .006 260)); --panel: light-dark(oklch(.985 .002 250), oklch(.215 .007 260)) }
+[data-look=pads] #find { grid-area: 1 / 1; padding: 10px 14px }
+[data-look=pads] #search { max-width: 320px }
+[data-look=pads] #count { padding: 0 8px }
+[data-look=pads] #tools { grid-area: 1 / 2; padding: 10px 14px }
+[data-look=pads] #stage { grid-area: 2 / 1 / 3 / 3 }
+[data-look=pads] #card { grid-area: 3 / 1; padding: 12px 14px; display: grid; grid-template: auto auto / minmax(240px, 340px) 1fr; column-gap: 28px; align-items: center; height: 112px }
+[data-look=pads] #card.idle { grid-template-columns: 1fr }
+[data-look=pads] #picks { grid-area: 3 / 2; align-self: center; padding: 0 14px }
+[data-look=pads] #picks-menu { right: 14px }
+[data-look=pads] #keys-menu { right: 14px }
+[data-look=pads] :is(#find, #tools, #card, #picks) { background: var(--panel); border-radius: 0; box-shadow: none }
+[data-look=pads] #picks { align-self: stretch; align-items: center; justify-content: flex-end }
+[data-look=pads] #near { grid-area: 1 / 2 / 3 / 3 }
+[data-look=pads] #near h2 { margin: 0 0 4px }
+[data-look=pads] #near ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px }
+
+@media (max-width: 860px) {
+  [data-look=desk] { grid-template: auto 34vh 1fr auto / 1fr }
+  [data-look=desk] #stage, [data-look=desk] #tools, [data-look=desk] #picks { grid-area: 3 / 1 }
+  [data-look=desk] #card { grid-area: 4 / 1 }
+  [data-look=atlas] #tools { margin-top: 68px }
+  [data-look=pads] { grid-template: auto auto 1fr auto auto / 1fr }
+  [data-look=pads] #tools { grid-area: 2 / 1; padding-top: 0 }
+  [data-look=pads] #stage { grid-area: 3 / 1 }
+  [data-look=pads] #card { grid-area: 4 / 1; display: block }
+  [data-look=pads] #picks { grid-area: 5 / 1; justify-self: stretch; padding: 8px 14px; justify-content: flex-end }
+  #near { display: none }
+}
+@media (prefers-reduced-motion: reduce) { *, .menu { transition: none !important } }
+</style>
+</head>
+<body>
+<section id="find" class="panel" aria-label="Search and filter">
+  <div id="search">
+    <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+    <input id="query" type="search" placeholder="Search by word" aria-label="Search by word" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="anchor">
+    <button id="filter" aria-expanded="false" aria-controls="filter-menu"><svg viewBox="0 0 16 16"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg><span>Filter</span></button>
+    <div id="filter-menu" class="menu panel"></div>
+  </div>
+  <span id="count" role="status"></span>
+</section>
+<nav id="tree" aria-label="Groups" hidden></nav>
+<main id="stage">
+  <canvas id="map" tabindex="0" role="application" aria-label="Sound map. Arrow keys move between sounds, Space plays, and P picks."></canvas>
+  <div id="tip" class="panel" aria-hidden="true"><p></p><p></p></div>
+</main>
+<section id="tools" class="panel" aria-label="Map tools">
+  <div id="mode" role="group" aria-label="What a click does" hidden>
+    <button id="listen" aria-pressed="true">Listen</button><button id="paint" aria-pressed="false">Pick</button>
+  </div>
+  <button id="lasso" aria-pressed="false" title="Draw around sounds to pick them"><svg viewBox="0 0 16 16"><path d="M5.5 11C3.4 10.3 2 8.9 2 7.2 2 4.7 4.7 3 8 3s6 1.7 6 4.2-2.7 4.2-6 4.200c-.4 0-.8 0-1.2-.1"/><circle cx="6" cy="11.3" r="1.3"/><path d="M5.2 12.500c-.2.9-.9 1.5-1.9 1.7"/></svg>Lasso</button>
+  <button id="out" class="icon" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+  <button id="fit" title="Show the whole map">Fit</button>
+  <button id="in" class="icon" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 16 16"><path d="M3.5 8h9M8 3.500v9"/></svg></button>
+  <button id="theme" class="icon"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.500v11a5.5 5.5 0 0 0 0-11z" fill="currentColor"/></svg></button>
+  <div class="anchor">
+    <button id="keys" aria-expanded="false" aria-controls="keys-menu">Keys</button>
+    <div id="keys-menu" class="menu panel"><dl></dl></div>
+  </div>
+</section>
+<section id="card" class="panel idle" aria-label="Current sound">
+  <div id="now">
+    <button id="play" aria-label="Play" hidden></button>
+    <div id="about"><p id="title"></p><p id="where"></p></div>
+    <button id="pick" hidden></button>
+  </div>
+  <div>
+    <div id="track" hidden><i></i></div>
+    <p id="say" role="status"></p>
+  </div>
+  <div id="near" hidden><h2>Closest in sound</h2><ul></ul></div>
+</section>
+<section id="picks" class="panel" aria-label="Picked sounds">
+  <div class="anchor">
+    <button id="picked" aria-expanded="false" aria-controls="picks-menu"></button>
+    <div id="picks-menu" class="menu panel"></div>
+  </div>
+  <button id="copy" hidden title="Copy their ids and titles for your assistant">Copy list</button>
+</section>
+<div id="live" class="sr" role="status"></div>
+<script id="data" type="application/json">@DATA@</script>
+<script>
+"use strict";
+// Titles, tags and paths come from file names, which are untrusted. Only ever set them as text.
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const make = (tag, text, props) => Object.assign(document.createElement(tag), text == null ? {} : { textContent: text }, props);
+const icon = path => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  shape.setAttribute("d", path);
+  svg.append(shape);
+  return svg;
+};
+const PLAY = "M5 3.200v9.600L13 8z", STOP = "M4.5 4.500h7v7h-7z", CHECK = "M3.5 8.500l3 3 6-7", CROSS = "M4.5 4.500l7 7M11.5 4.500l-7 7", CHEVRON = "M6 3.5 10.5 8 6 12.5";
+const N = D.id.length, LOOK = document.body.dataset.look = D.look;
+const PADS = LOOK === "pads", ATLAS = LOOK === "atlas", DESK = LOOK === "desk";
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const canvas = $("map"), pen = canvas.getContext("2d", { alpha: false });
+const number = value => value.toLocaleString("en-US");
+const length = s => s < 60 ? `${s < 10 ? s.toFixed(1) : Math.round(s)} s` : `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+const folder = i => D.folder.names[D.folder.of[i]];
+const groupName = g => D.groups[g][0] || "No shared words";
+const members = D.groups.map(() => []);
+D.group.forEach((g, i) => members[g].push(i));
+const partOf = D.parts.map(() => []);
+D.part.forEach((g, i) => partOf[g].push(i));
+
+let X = Float32Array.from(D.x), Y = Float32Array.from(D.y);
+const lit = new Uint8Array(N).fill(1);
+let litCount = N, current = -1, hover = -1, hoverGroup = -1, openGroup = -1, playing = -1, failed = -1;
+const picked = new Set();
+let painting = false;  // Pads: whether a click picks
+let lassoing = false, outline = null;
+
+// Colors. Canvas can't use CSS variables, so read what they come to in the current theme.
+
+const C = {};
+let dark = true;
+function readColors() {
+  dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const probe = document.body.appendChild(make("i"));
+  for (const name of ["field", "panel", "ink", "dim", "line", "edge", "play", "on-play", "dot", "focus"]) {
+    probe.style.color = `var(--${name})`;
+    C[name] = getComputedStyle(probe).color;
+  }
+  probe.remove();
+  const hues = [235, 75, 155, 335, 25, 195, 290, 115];
+  C.mark = hues.map(h => dark ? `oklch(.77 .085 ${h})` : `oklch(.52 .1 ${h})`);
+  C.land = hues.map(h => dark ? `oklch(.265 .032 ${h})` : `oklch(.925 .028 ${h})`);
+  C.high = hues.map(h => dark ? `oklch(.305 .042 ${h})` : `oklch(.89 .042 ${h})`);
+  C.coast = hues.map(h => dark ? `oklch(.43 .055 ${h})` : `oklch(.76 .06 ${h})`);
+  C.pad = hues.map(h => dark ? `oklch(.3 .025 ${h})` : `oklch(.87 .022 ${h})`);
+  C.fill = hues.map(h => dark ? `oklch(.46 .048 ${h})` : `oklch(.74 .055 ${h})`);
+  const other = dark ? "light" : "dark";
+  $("theme").setAttribute("aria-label", $("theme").title = `Switch to ${other}`);
+}
+
+// Territories: where each group is the most common one, outlined from how densely its sounds sit.
+
+let lands = [], hueOf = D.groups.map((_, g) => g % 8), spots = [], partSpots = [];
+function survey() {
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (let i = 0; i < N; i++) {
+    left = Math.min(left, X[i]); right = Math.max(right, X[i]);
+    top = Math.min(top, Y[i]); bottom = Math.max(bottom, Y[i]);
+  }
+  const size = Math.max(right - left, bottom - top, 1), reach = size / 48, cell = size / 170;
+  left -= reach * 4; top -= reach * 4;
+  const w = Math.ceil((right - left + reach * 4) / cell) + 1, h = Math.ceil((bottom - top + reach * 4) / cell) + 1;
+  const radius = Math.ceil(reach / cell * 2.6), kernel = [];
+  for (let d = -radius; d <= radius; d++) kernel.push(Math.exp(-((d * cell / reach) ** 2) / 2));
+  const best = new Float32Array(w * h), second = new Float32Array(w * h), owner = new Int16Array(w * h).fill(-1);
+  const fields = members.map((list, g) => {
+    const field = new Float32Array(w * h);
+    for (const i of list) {
+      const cx = Math.round((X[i] - left) / cell), cy = Math.round((Y[i] - top) / cell);
+      for (let dy = -radius; dy <= radius; dy++) {
+        const row = (cy + dy) * w + cx, down = kernel[dy + radius];
+        for (let dx = -radius; dx <= radius; dx++) field[row + dx] += down * kernel[dx + radius];
+      }
+    }
+    for (let p = 0; p < field.length; p++) {
+      if (field[p] > best[p]) { second[p] = best[p]; best[p] = field[p]; owner[p] = g; }
+      else if (field[p] > second[p]) second[p] = field[p];
+    }
+    return field;
+  });
+  const beside = members.map(() => new Map());
+  for (let p = 0; p < w * h - w - 3; p++) for (const q of [p + 3, p + w * 3]) {
+    if (q < w * h && owner[p] >= 0 && owner[q] >= 0 && owner[p] !== owner[q] && best[p] > .5 && best[q] > .5) {
+      beside[owner[p]].set(owner[q], 1); beside[owner[q]].set(owner[p], 1);
+    }
+  }
+  const uses = new Array(8).fill(0);
+  hueOf = new Array(members.length).fill(-1);
+  members.forEach((_, g) => {
+    const near = new Set([...beside[g].keys()].map(o => hueOf[o]));
+    let choice = 0, cost = Infinity;
+    for (let c = 0; c < 8; c++) {
+      const price = (near.has(c) ? 1000 : 0) + uses[c];
+      if (price < cost) { cost = price; choice = c; }
+    }
+    hueOf[g] = choice; uses[choice]++;
+  });
+  lands = fields.map((field, g) => {
+    const shape = new Float32Array(w * h);
+    let peak = -Infinity, at = 0;
+    for (let p = 0; p < shape.length; p++) {
+      const rival = owner[p] === g ? second[p] : best[p];
+      shape[p] = Math.min(field[p] - rival * 1.12, field[p] - 1.15);
+      if (shape[p] > peak) { peak = shape[p]; at = p; }
+    }
+    if (peak <= 0) {
+      at = field.reduce((top, value, p) => value > field[top] ? p : top, 0);
+    }
+    spots[g] = [left + (at % w) * cell, top + Math.floor(at / w) * cell];
+    const outer = trace(shape, w, h, left, top, cell);
+    for (let p = 0; p < shape.length; p++) shape[p] -= Math.max(peak * .38, .6);
+    return { outer, inner: trace(shape, w, h, left, top, cell) };
+  });
+  partSpots = partOf.map(list => [middle(list.map(i => X[i])), middle(list.map(i => Y[i]))]);
+}
+const middle = values => values.sort((a, b) => a - b)[values.length >> 1];
+
+const TURNS = [[], [3, 0], [0, 1], [3, 1], [1, 2], [3, 0, 1, 2], [0, 2], [3, 2], [2, 3], [2, 0], [0, 1, 2, 3], [2, 1], [1, 3], [1, 0], [0, 3], []];
+function trace(values, w, h, left, top, cell) {
+  // Marching squares, with the pieces joined into closed curves.
+  const next = new Map(), place = new Map();
+  const edge = (x, y, side) => side === 0 ? 2 * (y * w + x) : side === 1 ? 2 * (y * w + x + 1) + 1 : side === 2 ? 2 * ((y + 1) * w + x) : 2 * (y * w + x) + 1;
+  const mark = id => {
+    if (place.has(id)) return;
+    const p = id >> 1, across = !(id & 1), a = values[p], b = values[across ? p + 1 : p + w], t = a / (a - b);
+    place.set(id, [left + (p % w + (across ? t : 0)) * cell, top + (Math.floor(p / w) + (across ? 0 : t)) * cell]);
+  };
+  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+    const p = y * w + x;
+    const turn = TURNS[(values[p] > 0) + 2 * (values[p + 1] > 0) + 4 * (values[p + w + 1] > 0) + 8 * (values[p + w] > 0)];
+    for (let t = 0; t < turn.length; t += 2) {
+      const from = edge(x, y, turn[t]), to = edge(x, y, turn[t + 1]);
+      next.set(from, to); mark(from); mark(to);
+    }
+  }
+  const path = new Path2D();
+  while (next.size) {
+    const start = next.keys().next().value, loop = [];
+    for (let id = start; next.has(id);) { loop.push(place.get(id)); const to = next.get(id); next.delete(id); id = to; }
+    if (loop.length < 8) continue;
+    const mid = k => { const a = loop[k % loop.length], b = loop[(k + 1) % loop.length]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+    path.moveTo(...mid(0));
+    for (let k = 1; k <= loop.length; k++) path.quadraticCurveTo(...loop[k % loop.length], ...mid(k));
+    path.closePath();
+  }
+  return path;
+}
+
+// Pads: the map squeezed into blocks. Groups keep their rough places, and so do sounds in a block.
+
+let blocks = [], side = 20;
+const HEAD = 22, GAP = 10;
+function stack(width, height) {
+  const middles = members.map(list => [list.reduce((sum, i) => sum + D.x[i], 0) / list.length, list.reduce((sum, i) => sum + D.y[i], 0) / list.length]);
+  let lean = 1;
+  const split = (list, x, y, w, h) => {
+    if (list.length === 1) { blocks[list[0]] = { x, y, w: w - GAP, h: h - GAP }; return; }
+    const wide = w > h * lean, axis = wide ? 0 : 1;
+    list.sort((a, b) => middles[a][axis] - middles[b][axis]);
+    const weight = g => members[g].length + 6, total = list.reduce((sum, g) => sum + weight(g), 0);
+    let part = 0, cut = 1, run = 0, closest = Infinity;
+    for (let k = 1; k < list.length; k++) {
+      run += weight(list[k - 1]);
+      if (Math.abs(run / total - .5) < closest) { closest = Math.abs(run / total - .5); cut = k; part = run / total; }
+    }
+    if (wide) { split(list.slice(0, cut), x, y, w * part, h); split(list.slice(cut), x + w * part, y, w * (1 - part), h); }
+    else { split(list.slice(0, cut), x, y, w, h * part); split(list.slice(cut), x, y + h * part, w, h * (1 - part)); }
+  };
+  // Try a few ways of cutting the window up, and keep the one that allows the largest pads.
+  // A block too narrow for its name counts against the cut.
+  let kept = [], best = -1;
+  for (lean of [.6, .8, 1, 1.25, 1.6, 2.2]) {
+    blocks = [];
+    split(members.map((_, g) => g), 14, 12, width - 28 + GAP, height - 24 + GAP);
+    let low = 1, high = 120;
+    while (high - low > .05) {
+      const mid = (low + high) / 2;
+      if (blocks.every((b, g) => Math.floor(b.w / mid) * Math.floor((b.h - HEAD) / mid) >= members[g].length)) low = mid; else high = mid;
+    }
+    const score = low * (1 - blocks.filter(b => b.w < 96).length / blocks.length);
+    if (score > best) { best = score; side = low; kept = blocks; }
+  }
+  blocks = kept;
+  blocks.forEach((b, g) => {
+    const across = Math.floor(b.w / side), list = [...members[g]].sort((p, q) => D.y[p] - D.y[q]);
+    for (let start = 0; start < list.length; start += across) {
+      list.slice(start, start + across).sort((p, q) => D.x[p] - D.x[q]).forEach((i, k) => {
+        X[i] = b.x + (k + .5) * side; Y[i] = b.y + HEAD + (start / across + .5) * side;
+      });
+    }
+  });
+}
+
+// Camera
+
+const cam = { k: 1, x: 0, y: 0 }, goal = { k: 1, x: 0, y: 0 };
+let W = 0, H = 0, fitted = 1, roamed = false, frame = 0, last = 0;
+const wake = () => { frame ||= requestAnimationFrame(tick); };
+function fit(list, now) {
+  const all = !list;
+  const pad = PADS ? [HEAD, 0, 0, 0] : ATLAS ? [64, 40, 56, 40] : [56, 32, 56, 32];
+  if (PADS && all) Object.assign(goal, { k: 1, x: 0, y: 0 });
+  else {
+    list ||= [...Array(N).keys()];
+    let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+    for (const i of list) { a = Math.min(a, X[i]); b = Math.max(b, X[i]); c = Math.min(c, Y[i]); d = Math.max(d, Y[i]); }
+    const spare = PADS ? side * 2 : (all ? 0 : 1), w = W - pad[1] - pad[3], h = H - pad[0] - pad[2];
+    const k = Math.min(w / (b - a + spare || 1), h / (d - c + spare || 1), all ? Infinity : fitted * 7);
+    Object.assign(goal, { k, x: pad[3] + w / 2 - k * (a + b) / 2, y: pad[0] + h / 2 - k * (c + d) / 2 });
+  }
+  if (all) { fitted = goal.k; roamed = false; }
+  if (now || calm.matches) Object.assign(cam, goal);
+  wake();
+}
+function zoom(by, x = W / 2, y = H / 2) {
+  const k = Math.max(fitted * .5, Math.min(fitted * 40, goal.k * by)), ratio = k / goal.k;
+  goal.x = x - (x - goal.x) * ratio; goal.y = y - (y - goal.y) * ratio; goal.k = k;
+  roamed = true;
+  if (calm.matches) Object.assign(cam, goal);
+  wake();
+}
+function reveal(i) {
+  // Bring a sound into view only when it's off screen or under a panel.
+  const x = X[i] * goal.k + goal.x, y = Y[i] * goal.k + goal.y, card = $("card").getBoundingClientRect();
+  const hidden = ATLAS && x < card.right + 20 && y > card.top - 20;
+  if (!hidden && x > 50 && x < W - 50 && y > 50 && y < H - 50) return;
+  goal.x += W / 2 - x; goal.y += H / 2 - y; roamed = true;
+  if (calm.matches) Object.assign(cam, goal);
+  wake();
+}
+function tick(time) {
+  frame = 0;
+  const passed = Math.min(time - last, 50), share = 1 - Math.exp(-passed / 65);
+  last = time;
+  let moving = false;
+  for (const key of ["k", "x", "y"]) {
+    const gap = goal[key] - cam[key], rest = key === "k" ? goal.k * 2e-4 : .1;
+    if (Math.abs(gap) > rest) { cam[key] += gap * share; moving = true; } else cam[key] = goal[key];
+  }
+  if (moving && hover >= 0) point(-1);
+  draw();
+  if (playing >= 0) $("track").firstChild.style.transform = `scaleX(${progress()})`;
+  if (moving || playing >= 0) wake();
+}
+function resize() {
+  const box = $("stage").getBoundingClientRect(), ratio = Math.min(devicePixelRatio || 1, 2);
+  if (!box.width || !box.height) return;
+  if (box.width === W && box.height === H && canvas.width === Math.round(W * ratio)) return;
+  W = box.width; H = box.height;
+  canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio);
+  if (PADS) stack(W, H);
+  if (!roamed || PADS) fit(null, true); else wake();
+}
+
+// Drawing
+
+const SANS = getComputedStyle(document.body).fontFamily, PLACE = getComputedStyle(document.documentElement).getPropertyValue("--place");
+const widths = new Map();
+function measure(font, text) {
+  const key = font + "|" + text;
+  let width = widths.get(key);
+  if (width === undefined) { pen.font = font; widths.set(key, width = pen.measureText(text).width); }
+  return width;
+}
+function clip(font, text, room) {
+  if (measure(font, text) <= room) return text;
+  let low = 0, high = text.length;
+  while (low < high) { const mid = (low + high + 1) >> 1; if (measure(font, text.slice(0, mid) + "…") <= room) low = mid; else high = mid - 1; }
+  return low > 1 ? text.slice(0, low).trimEnd() + "…" : "";
+}
+let boxes = [];
+function write(font, text, x, y, color, { align = "center", halo = C.field, force = false, tries = [0] } = {}) {
+  const width = measure(font, text), left = align === "center" ? x - width / 2 : x;
+  if (left + width < 0 || left > W || y < -30 || y > H + 30) return;
+  const free = tries.map(by => [left - 5, y + by - 10, left + width + 5, y + by + 10])
+    .find(box => force || !boxes.some(b => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1]));
+  if (!free) return;
+  boxes.push(free);
+  y = free[1] + 10;
+  pen.font = font; pen.textAlign = "left"; pen.textBaseline = "middle";
+  if (halo) { pen.strokeStyle = halo; pen.lineWidth = 3.5; pen.lineJoin = "round"; pen.strokeText(text, left, y); }
+  pen.fillStyle = color; pen.fillText(text, left, y);
+}
+const radius = () => Math.max(2.2, Math.min(9, 3.4 * Math.sqrt(1000 / Math.max(N, 400)) ** .7 * (cam.k / fitted) ** .45));
+const sx = i => X[i] * cam.k + cam.x, sy = i => Y[i] * cam.k + cam.y;
+const seen = (x, y, m) => x > -m && x < W + m && y > -m && y < H + m;
+
+function draw() {
+  const ratio = canvas.width / W;
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  pen.globalAlpha = 1; pen.fillStyle = C.field; pen.fillRect(0, 0, W, H);
+  boxes = [];
+  if (PADS) drawPads(); else drawMap(ratio);
+  if (outline) {
+    pen.beginPath(); outline.forEach(([x, y]) => pen.lineTo(x, y)); pen.closePath();
+    pen.fillStyle = C.focus; pen.globalAlpha = .12; pen.fill(); pen.globalAlpha = 1;
+    pen.strokeStyle = C.focus; pen.lineWidth = 1.5; pen.setLineDash([5, 4]); pen.stroke(); pen.setLineDash([]);
+  }
+}
+
+function drawMap(ratio) {
+  const r = radius(), marked = hoverGroup >= 0 ? hoverGroup : openGroup;
+  pen.setTransform(ratio * cam.k, 0, 0, ratio * cam.k, ratio * cam.x, ratio * cam.y);
+  pen.lineWidth = 1 / cam.k;
+  if (ATLAS) lands.forEach((land, g) => {
+    pen.fillStyle = C.land[hueOf[g]]; pen.fill(land.outer);
+    pen.fillStyle = C.high[hueOf[g]]; pen.fill(land.inner);
+    pen.strokeStyle = C.coast[hueOf[g]]; pen.lineWidth = (g === hoverGroup ? 2.2 : 1) / cam.k; pen.stroke(land.outer);
+  });
+  else if (marked >= 0) {
+    pen.strokeStyle = C.edge; pen.stroke(lands[marked].outer);
+    pen.fillStyle = C.edge; pen.globalAlpha = .1; pen.fill(lands[marked].outer); pen.globalAlpha = 1;
+  }
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const near = current >= 0 ? D.near[current] : [];
+  if (near.length) {
+    const x = sx(current), y = sy(current);
+    pen.strokeStyle = C.ink; pen.lineWidth = 1.2; pen.globalAlpha = .55;
+    pen.beginPath();
+    for (const j of near) { pen.moveTo(x, y); pen.lineTo(sx(j), sy(j)); }
+    pen.stroke(); pen.globalAlpha = 1;
+  }
+  // One path per color keeps thousands of dots cheap.
+  const paths = new Map(), faint = new Path2D();
+  for (let i = 0; i < N; i++) {
+    const x = sx(i), y = sy(i);
+    if (!seen(x, y, 12)) continue;
+    if (!lit[i]) { faint.rect(x - 1, y - 1, 2, 2); continue; }
+    const color = ATLAS ? C.mark[hueOf[D.group[i]]] : D.group[i] === marked ? C.ink : C.dot;
+    let path = paths.get(color);
+    if (!path) paths.set(color, path = new Path2D());
+    path.moveTo(x + r, y); path.arc(x, y, r, 0, 7);
+  }
+  pen.fillStyle = C.edge; pen.globalAlpha = .7; pen.fill(faint);
+  pen.globalAlpha = DESK && marked >= 0 ? .85 : 1;
+  for (const [color, path] of paths) { pen.fillStyle = color; pen.fill(path); }
+  pen.globalAlpha = 1;
+  near.forEach((j, k) => {
+    const x = sx(j), y = sy(j);
+    ring(x, y, r + 2.5, C.ink, 1.5);
+    if (seen(x, y, 0)) write(`600 11px ${SANS}`, String(k + 1), x + r + 10, y - r - 5, C.ink);
+  });
+  for (const i of picked) if (seen(sx(i), sy(i), 20)) tag(sx(i), sy(i), r);
+  if (hover >= 0) ring(sx(hover), sy(hover), r + 3, C.ink, 2);
+  if (current >= 0) {
+    const x = sx(current), y = sy(current);
+    pen.fillStyle = C.play; pen.beginPath(); pen.arc(x, y, r + 2, 0, 7); pen.fill();
+    ring(x, y, r + 5, C.ink, 1.5);
+    if (playing === current) {
+      pen.strokeStyle = C.play; pen.lineWidth = 3; pen.beginPath();
+      pen.arc(x, y, r + 9, -Math.PI / 2, -Math.PI / 2 + progress() * 2 * Math.PI); pen.stroke();
+    }
+    write(`600 13px ${SANS}`, clip(`600 13px ${SANS}`, D.title[current], 260), x, y + r + 21, C.ink, { force: true });
+  }
+  // Names: broad groups from afar, finer ones up close, then single sounds.
+  const depth = cam.k / fitted;
+  const groupFont = ATLAS ? `italic ${depth < 1.8 ? 19 : 22}px ${PLACE}` : `600 13px ${SANS}`;
+  members.forEach((list, g) => {
+    if (!D.groups[g][0] || !list.some(i => lit[i])) return;
+    write(groupFont, D.groups[g][0], spots[g][0] * cam.k + cam.x, spots[g][1] * cam.k + cam.y, C.ink, { halo: ATLAS ? C.land[hueOf[g]] : C.field, tries: [0, 16, -16, 30, -30] });
+  });
+  if (depth > 1.7) partOf.forEach((list, p) => {
+    if (list.length < 3 || !D.parts[p] || D.parts[p] === D.groups[D.group[list[0]]][0] || !list.some(i => lit[i])) return;
+    write(`${ATLAS ? "italic 15px " + PLACE : "12px " + SANS}`, D.parts[p], partSpots[p][0] * cam.k + cam.x, partSpots[p][1] * cam.k + cam.y - r - 9, C.dim, { halo: ATLAS ? C.land[hueOf[D.group[list[0]]]] : C.field });
+  });
+  const crowd = N / (depth * depth);
+  if (crowd < 160 || litCount <= 40) for (let i = 0; i < N; i++) {
+    if (!lit[i] || i === current) continue;
+    const x = sx(i), y = sy(i);
+    if (seen(x, y, 0)) write(`12px ${SANS}`, clip(`12px ${SANS}`, D.title[i], 170), x + r + 6, y, C.dim, { align: "left" });
+  }
+}
+function ring(x, y, r, color, width) {
+  pen.strokeStyle = color; pen.lineWidth = width; pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.stroke();
+}
+function tag(x, y, r) {
+  // A picked sound gets a check mark, so it doesn't depend on color.
+  const s = Math.max(r + 3, 6.5);
+  pen.fillStyle = C.ink; pen.beginPath(); pen.arc(x, y, s, 0, 7); pen.fill();
+  check(x, y, s * .5, C.field);
+}
+function check(x, y, s, color) {
+  pen.strokeStyle = color; pen.lineWidth = 1.8; pen.lineCap = "round"; pen.lineJoin = "round";
+  pen.beginPath(); pen.moveTo(x - s, y); pen.lineTo(x - s * .25, y + s * .75); pen.lineTo(x + s, y - s * .75); pen.stroke();
+}
+
+const longest = Math.log1p(Math.max(...D.seconds, 1));
+const reach = i => Math.max(.08, Math.log1p(D.seconds[i]) / longest);
+function drawPads() {
+  const s = side * cam.k, gap = Math.max(1, Math.min(4, s * .08)), w = s - gap, corner = Math.min(6, s * .14);
+  const back = C.pad.map(() => new Path2D()), front = C.pad.map(() => new Path2D()), empty = new Path2D(), names = [];
+  for (let i = 0; i < N; i++) {
+    const x = sx(i) - w / 2, y = sy(i) - w / 2;
+    if (!seen(x, y, s)) continue;
+    if (!lit[i]) { empty.rect(x + .5, y + .5, w - 1, w - 1); continue; }
+    const hue = hueOf[D.group[i]];
+    back[hue].roundRect(x, y, w, w, corner);
+    front[hue].roundRect(x, y, w * reach(i), w, corner);
+    if (w > 58) names.push(i);
+  }
+  pen.strokeStyle = C.line; pen.lineWidth = 1; pen.stroke(empty);
+  back.forEach((path, h) => { pen.fillStyle = C.pad[h]; pen.fill(path); });
+  front.forEach((path, h) => { pen.fillStyle = C.fill[h]; pen.fill(path); });
+  const near = current >= 0 ? D.near[current] : [];
+  if (near.length) {
+    pen.strokeStyle = C.ink; pen.lineWidth = 1.2; pen.globalAlpha = .5; pen.beginPath();
+    for (const j of near) { pen.moveTo(sx(current), sy(current)); pen.lineTo(sx(j), sy(j)); }
+    pen.stroke(); pen.globalAlpha = 1;
+  }
+  const frameOf = (i, out, color, width) => {
+    pen.strokeStyle = color; pen.lineWidth = width; pen.beginPath();
+    pen.roundRect(sx(i) - w / 2 - out, sy(i) - w / 2 - out, w + 2 * out, w + 2 * out, corner + out); pen.stroke();
+  };
+  for (const i of names) {
+    const font = `12px ${SANS}`;
+    pen.font = font; pen.textAlign = "left"; pen.textBaseline = "alphabetic"; pen.fillStyle = C.ink;
+    pen.fillText(clip(font, D.title[i], w - 14), sx(i) - w / 2 + 7, sy(i) + w / 2 - 9);
+  }
+  if (current >= 0) {
+    const x = sx(current) - w / 2, y = sy(current) - w / 2;
+    pen.fillStyle = C.play; pen.globalAlpha = .4; pen.beginPath(); pen.roundRect(x, y, w, w, corner); pen.fill(); pen.globalAlpha = 1;
+    if (playing === current) { pen.beginPath(); pen.roundRect(x, y, w * progress(), w, corner); pen.fill(); }
+    frameOf(current, 1.5, C.ink, 2.5);
+  }
+  near.forEach((j, k) => {
+    frameOf(j, 0, C.ink, 1.5);
+    const size = Math.min(17, Math.max(11, s * .5));
+    pen.fillStyle = C.ink; pen.beginPath(); pen.roundRect(sx(j) - size / 2, sy(j) - size / 2, size, size, 4); pen.fill();
+    pen.fillStyle = C.field; pen.font = `600 ${Math.round(size * .7)}px ${SANS}`; pen.textAlign = "center"; pen.textBaseline = "middle";
+    pen.fillText(String(k + 1), sx(j), sy(j) + .5);
+  });
+  for (const i of picked) {
+    if (!seen(sx(i), sy(i), s)) continue;
+    const c = Math.min(8, Math.max(5, w * .28)), x = near.includes(i) || i === current ? sx(i) + w / 2 - c * .6 : sx(i), y = x === sx(i) ? sy(i) : sy(i) - w / 2 + c * .6;
+    frameOf(i, 0, C.ink, 2);
+    pen.fillStyle = C.ink; pen.beginPath(); pen.arc(x, y, c, 0, 7); pen.fill();
+    check(x, y, c * .5, C.field);
+  }
+  if (hover >= 0) frameOf(hover, 1, C.ink, 2);
+  blocks.forEach((b, g) => {
+    const x = b.x * cam.k + cam.x, y = (b.y + HEAD) * cam.k + cam.y - HEAD / 2, room = b.w * cam.k;
+    if (x > W || x + room < 0 || y < -20 || y > H + 20) return;
+    const some = members[g].some(i => lit[i]), font = `600 ${cam.k > 1.5 ? 14 : 12}px ${SANS}`;
+    const text = clip(font, groupName(g), room - 4);
+    pen.font = font; pen.textAlign = "left"; pen.textBaseline = "middle";
+    pen.fillStyle = some && D.groups[g][0] ? C.ink : C.dim;
+    pen.fillText(text, x + 1, y);
+    if (g === hoverGroup) pen.fillRect(x + 1, y + 9, measure(font, text), 1);
+  });
+}
+
+// Sound. One element, and it only starts when the user asks.
+
+const audio = new Audio();
+audio.preload = "none";
+const progress = () => audio.duration > 0 && isFinite(audio.duration) ? Math.min(1, audio.currentTime / audio.duration) : 0;
+const kind = i => (D.file[i].split(".").pop() || "").toUpperCase();
+function play(i) {
+  $("say").textContent = "";
+  failed = -1;
+  audio.src = D.home.names[D.home.of[i]] + encodeURIComponent(D.file[i]);
+  playing = i;
+  audio.play().catch(() => {});  // the error event below says what went wrong
+  showPlay(); wake();
+}
+function stop() {
+  playing = -1;
+  audio.pause();
+  $("track").firstChild.style.transform = "scaleX(0)";
+  showPlay(); wake();
+}
+audio.addEventListener("ended", stop);
+audio.addEventListener("error", () => {
+  if (playing < 0) return;
+  failed = playing;
+  stop();
+  const type = kind(failed);
+  $("say").textContent = ["AIF", "AIFF"].includes(type)
+    ? "This browser can't play AIFF files. Pick the sound, copy the list, and ask your assistant to play it."
+    : `This ${type} file didn't play. It may have moved, its drive may be disconnected, or the browser may not support it. Ask your assistant to rescan the library, then open a new map.`;
+});
+function showPlay() {
+  const on = playing >= 0 && playing === current;
+  $("play").replaceChildren(icon(on ? STOP : PLAY));
+  $("play").setAttribute("aria-label", on ? "Stop" : "Play");
+}
+
+// The current sound, and its card
+
+function choose(i, sound) {
+  if (i !== current) {
+    if (playing >= 0) stop();
+    current = i;
+    showCard();
+  }
+  if (i < 0) return;
+  $("live").textContent = `${D.title[i]}, ${length(D.seconds[i])}${picked.has(i) ? ", picked" : ""}`;
+  if (sound) play(i);
+  reveal(i); showInTree(i); wake();
+}
+const toggle = () => { if (current >= 0) playing === current ? stop() : play(current); };
+function showCard() {
+  const i = current, some = i >= 0;
+  $("card").classList.toggle("idle", !some);
+  for (const id of ["play", "pick", "track", "near"]) $(id).hidden = !some;
+  $("say").textContent = "";
+  $("title").textContent = some ? D.title[i] : "Click a sound to hear it";
+  $("where").textContent = some ? [length(D.seconds[i]), folder(i)].filter(Boolean).join(" · ") : PADS ? "The filled part of each pad shows how long the sound is." : "Sounds near each other sound alike.";
+  $("where").title = some ? folder(i) : "";
+  $("title").title = some ? D.title[i] : "";
+  if (!some) return;
+  $("near").lastElementChild.replaceChildren(...D.near[i].map((j, k) => {
+    const row = make("li"), button = make("button", null, { title: D.title[j] });
+    button.append(make("b", k + 1), make("span", D.title[j]), make("i", length(D.seconds[j])));
+    button.onclick = () => choose(j, true);
+    button.onpointerenter = () => { hover = j; wake(); };
+    button.onpointerleave = () => { hover = -1; wake(); };
+    row.append(button);
+    return row;
+  }));
+  showPlay(); showPick();
+}
+function showPick() {
+  if (current < 0) return;
+  const on = picked.has(current);
+  $("pick").replaceChildren(on ? icon(CHECK) : "", on ? "Picked" : "Pick");
+  $("pick").setAttribute("aria-pressed", on);
+}
+
+// Picking
+
+function pick(list, on) {
+  for (const i of list) on ? picked.add(i) : picked.delete(i);
+  showPicks(); showPick();
+  for (const box of $("tree").querySelectorAll("input")) box.checked = picked.has(+box.value);
+  wake();
+}
+function showPicks() {
+  const many = picked.size;
+  $("picked").textContent = many ? `${number(many)} picked` : "None picked";
+  $("copy").hidden = !many;
+  $("copy").textContent = "Copy list";
+  const menu = $("picks-menu");
+  if (!many) {
+    menu.replaceChildren(make("p", PADS ? "Switch to Pick, then click or drag across pads." : "Drag with Lasso, or press P on a sound."));
+    return;
+  }
+  const list = make("ul"), clear = make("button", "Clear all");
+  // A lasso can catch thousands. The copied list always has them all.
+  for (const i of [...picked].slice(0, 200)) {
+    const row = make("li"), off = make("button", null, { className: "icon", ariaLabel: `Remove ${D.title[i]}` });
+    off.append(icon(CROSS));
+    off.onclick = event => { event.stopPropagation(); pick([i], false); $("picked").focus(); };
+    row.append(make("span", D.title[i], { title: D.title[i] }), off);
+    list.append(row);
+  }
+  if (many > 200) list.append(make("li", `and ${number(many - 200)} more`));
+  clear.onclick = event => { event.stopPropagation(); pick([...picked], false); $("picked").focus(); };
+  menu.replaceChildren(list, clear);
+}
+async function copy() {
+  const text = `Sounds I picked on the sound map:\n${[...picked].map(i => `id ${D.id[i]}: ${D.title[i]}`).join("\n")}\n`;
+  let done = false;
+  try { await navigator.clipboard.writeText(text); done = true; } catch {
+    const area = document.body.appendChild(make("textarea", text, { className: "sr" }));
+    area.select(); done = document.execCommand("copy"); area.remove(); $("copy").focus();
+  }
+  $("copy").textContent = done ? "Copied" : "Couldn't copy";
+  $("live").textContent = done ? `Copied ${number(picked.size)} sounds` : "The browser didn't allow copying";
+  setTimeout(() => { $("copy").textContent = "Copy list"; }, 1600);
+}
+
+// Search and filter
+
+// Match from the start of a word, so "rain" finds "raindrop" and leaves out "train".
+const plain = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const words = D.words.map((text, i) => ` ${plain(`${text} ${D.title[i]}`)}`);
+const chosen = { library: new Set(), category: new Set() };
+function search() {
+  const asked = plain($("query").value).split(" ").filter(Boolean);
+  litCount = 0;
+  for (let i = 0; i < N; i++) {
+    lit[i] = asked.every(word => words[i].includes(` ${word}`))
+      && (!chosen.library.size || chosen.library.has(D.library.of[i]))
+      && (!chosen.category.size || chosen.category.has(D.category.of[i]));
+    litCount += lit[i];
+  }
+  $("count").textContent = litCount === N ? `${number(N)} sounds` : litCount ? `${number(litCount)} of ${number(N)} sounds` : "No sounds match";
+  const filters = chosen.library.size + chosen.category.size;
+  $("filter").lastElementChild.textContent = filters ? `Filter (${filters})` : "Filter";
+  showTree(); wake();
+}
+function buildFilters() {
+  const menu = $("filter-menu");
+  for (const [key, name] of [["library", "Library"], ["category", "Category"]]) {
+    const { names, of } = D[key], counts = new Array(names.length).fill(0);
+    of.forEach(n => counts[n]++);
+    if (names.length < 2) continue;
+    const set = make("fieldset");
+    set.append(make("legend", name));
+    names.map((_, n) => n).sort((a, b) => counts[b] - counts[a]).forEach(n => {
+      const row = make("label"), box = make("input", null, { type: "checkbox" });
+      box.onchange = () => { box.checked ? chosen[key].add(n) : chosen[key].delete(n); search(); };
+      row.append(box, make("span", names[n] || "None given"), make("span", number(counts[n])));
+      set.append(row);
+    });
+    menu.append(set);
+  }
+  if (!menu.children.length) { $("filter").parentElement.hidden = true; return; }
+  const clear = make("button", "Clear filters");
+  clear.onclick = () => {
+    chosen.library.clear(); chosen.category.clear();
+    menu.querySelectorAll("input").forEach(box => { box.checked = false; });
+    search();
+  };
+  menu.append(clear);
+}
+
+// Desk: the list of groups
+
+function showTree() {
+  if (!DESK) return;
+  const top = $("tree").scrollTop, all = litCount <= 60 && litCount < N;
+  $("tree").replaceChildren(...members.flatMap((list, g) => {
+    const shown = list.filter(i => lit[i]);
+    if (!shown.length) return [];
+    const open = all || g === openGroup, head = make("button", null, { className: D.groups[g][0] ? "group" : "group none" });
+    head.setAttribute("aria-expanded", open);
+    head.append(icon(CHEVRON), make("span", groupName(g)), make("i", number(shown.length)));
+    if (D.groups[g][0]) head.title = `${number(D.groups[g][1])} of these ${number(list.length)} sounds have the word “${D.groups[g][0].split(",")[0]}”`;
+    head.dataset.group = g;
+    head.onclick = () => {
+      openGroup = openGroup === g ? -1 : g;
+      showTree();
+      $("tree").querySelector(`[data-group="${g}"]`).focus();
+      if (openGroup === g) fit(shown);
+    };
+    head.onpointerenter = () => { hoverGroup = g; wake(); };
+    head.onpointerleave = () => { hoverGroup = -1; wake(); };
+    if (!open) return [head];
+    const rows = make("ul");
+    rows.append(...shown.sort((a, b) => D.title[a].localeCompare(D.title[b])).map(i => {
+      const row = make("li"), box = make("input", null, { type: "checkbox", value: i, checked: picked.has(i), ariaLabel: `Pick ${D.title[i]}` }), name = make("button", null, { title: D.title[i] });
+      row.dataset.sound = i;
+      if (i === current) row.className = "now";
+      box.onchange = () => pick([i], box.checked);
+      name.append(make("span", D.title[i]), make("i", length(D.seconds[i])));
+      name.onclick = () => playing === i ? stop() : choose(i, true);
+      row.onpointerenter = () => { hover = i; wake(); };
+      row.onpointerleave = () => { hover = -1; wake(); };
+      row.append(box, name);
+      return row;
+    }));
+    return [head, rows];
+  }));
+  $("tree").scrollTop = top;
+}
+function showInTree(i) {
+  if (!DESK) return;
+  if (openGroup !== D.group[i]) { openGroup = D.group[i]; showTree(); }
+  for (const row of $("tree").querySelectorAll("li")) row.classList.toggle("now", +row.dataset.sound === i);
+  $("tree").querySelector(`[data-sound="${i}"]`)?.scrollIntoView({ block: "nearest" });
+}
+
+// Pointer
+
+function at(x, y) {
+  const wx = (x - cam.x) / cam.k, wy = (y - cam.y) / cam.k;
+  let best = -1, close = PADS ? 0 : ((radius() + 7) / cam.k) ** 2;
+  for (let i = 0; i < N; i++) {
+    if (!lit[i]) continue;
+    const dx = Math.abs(X[i] - wx), dy = Math.abs(Y[i] - wy);
+    if (PADS) { if (dx < side / 2 && dy < side / 2) return i; }
+    else if (dx * dx + dy * dy < close) { close = dx * dx + dy * dy; best = i; }
+  }
+  return best;
+}
+function groupAt(x, y) {
+  if (PADS) return blocks.findIndex(b => {
+    const left = b.x * cam.k + cam.x, top = (b.y + HEAD) * cam.k + cam.y;
+    return x > left && x < left + b.w * cam.k && y > top - HEAD && y < top;
+  });
+  return spots.findIndex(([gx, gy], g) => D.groups[g][0]
+    && Math.abs(gy * cam.k + cam.y - y) < 13 && Math.abs(gx * cam.k + cam.x - x) < measure(ATLAS ? `italic 19px ${PLACE}` : `600 13px ${SANS}`, D.groups[g][0]) / 2 + 5);
+}
+function point(i, x, y) {
+  hover = i;
+  const tip = $("tip");
+  tip.classList.toggle("on", i >= 0);
+  if (i >= 0) {
+    tip.children[0].textContent = D.title[i];
+    tip.children[1].textContent = [length(D.seconds[i]), folder(i)].filter(Boolean).join(" · ");
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.transform = `translate(${Math.max(8, Math.min(W - w - 8, x + 16))}px, ${y + h + 24 > H ? y - h - 14 : y + 18}px)`;
+  }
+  wake();
+}
+let press = null, spaceHeld = false;
+const spotOf = event => { const box = canvas.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top]; };
+canvas.addEventListener("pointerdown", event => {
+  if (event.button > 1) return;
+  const [x, y] = spotOf(event), i = at(x, y);
+  canvas.setPointerCapture(event.pointerId);
+  press = { x, y, i, moved: false, trail: [[x, y, event.timeStamp]] };
+  if (PADS && painting && i >= 0 && event.button === 0) {
+    press.on = !picked.has(i); press.kind = "paint"; pick([i], press.on);
+  } else if (!PADS && event.button === 0 && (lassoing || event.shiftKey)) {
+    press.kind = "lasso"; outline = [[x, y]];
+  } else press.kind = "pan";
+  if (event.button === 1) { press.i = -1; event.preventDefault(); }
+});
+canvas.addEventListener("pointermove", event => {
+  const [x, y] = spotOf(event);
+  if (!press) {
+    const i = at(x, y), g = i < 0 ? groupAt(x, y) : -1;
+    if (g !== hoverGroup) { hoverGroup = g; wake(); }
+    canvas.className = lassoing ? "draw" : i >= 0 || g >= 0 ? "over" : "";
+    if (i !== hover || i >= 0) point(i, x, y);
+    return;
+  }
+  const previous = press.trail.at(-1);
+  if (!press.moved && Math.hypot(x - press.x, y - press.y) < 4) return;
+  if (!press.moved) { press.moved = true; point(-1); }
+  press.trail.push([x, y, event.timeStamp]);
+  if (press.kind === "pan") {
+    canvas.className = "drag"; roamed = true;
+    goal.x += x - previous[0]; goal.y += y - previous[1];
+    Object.assign(cam, goal); wake();
+  } else if (press.kind === "lasso") { outline.push([x, y]); wake(); }
+  else {
+    const steps = Math.ceil(Math.hypot(x - previous[0], y - previous[1]) / (side * cam.k / 2)) || 1, touched = [];
+    for (let s = 1; s <= steps; s++) {
+      const i = at(previous[0] + (x - previous[0]) * s / steps, previous[1] + (y - previous[1]) * s / steps);
+      if (i >= 0 && picked.has(i) !== press.on) touched.push(i);
+    }
+    if (touched.length) pick(touched, press.on);
+  }
+});
+canvas.addEventListener("pointerup", event => {
+  if (!press) return;
+  const done = press, [x, y] = spotOf(event);
+  press = null;
+  canvas.className = lassoing ? "draw" : "";
+  if (done.kind === "lasso") {
+    const shape = outline;
+    outline = null;
+    if (done.moved) pick([...Array(N).keys()].filter(i => lit[i] && inside(sx(i), sy(i), shape)), true);
+    setLasso(false);
+    wake();
+    if (done.moved) return;
+  }
+  if (done.moved) {
+    // Let the map coast a little, the way a real sheet would.
+    const from = done.trail.findLast(p => event.timeStamp - p[2] > 60) || done.trail[0], took = event.timeStamp - from[2];
+    if (done.kind === "pan" && took > 0 && took < 160 && !calm.matches) {
+      const reach = speed => Math.max(-140, Math.min(140, speed / took * 90));
+      goal.x += reach(x - from[0]); goal.y += reach(y - from[1]); wake();
+    }
+    return;
+  }
+  if (done.kind === "paint") { choose(done.i, false); return; }
+  if (done.i >= 0) {
+    if (event.ctrlKey || event.metaKey) pick([done.i], !picked.has(done.i));
+    else if (done.i === playing) stop();
+    else choose(done.i, true);
+    return;
+  }
+  const g = groupAt(x, y);
+  if (g < 0) { choose(-1); return; }
+  if (PADS && painting) { const list = members[g].filter(i => lit[i]); pick(list, !list.every(i => picked.has(i))); return; }
+  if (DESK) { openGroup = g; showTree(); $("tree").querySelector(`[data-group="${g}"]`)?.scrollIntoView({ block: "nearest" }); }
+  fit(members[g]);
+});
+canvas.addEventListener("pointercancel", () => { press = outline = null; wake(); });
+canvas.addEventListener("pointerleave", () => { if (!press) { point(-1); hoverGroup = -1; } });
+canvas.addEventListener("wheel", event => {
+  event.preventDefault();
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? H : 1);
+  zoom(Math.exp(-Math.max(-240, Math.min(240, pixels)) * (event.ctrlKey ? .01 : .0022)), ...spotOf(event));
+}, { passive: false });
+function inside(x, y, shape) {
+  let within = false;
+  for (let a = 0, b = shape.length - 1; a < shape.length; b = a++) {
+    const [ax, ay] = shape[a], [bx, by] = shape[b];
+    if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) within = !within;
+  }
+  return within;
+}
+
+// Keyboard
+
+function step(dx, dy) {
+  const fromX = current >= 0 ? X[current] : (W / 2 - cam.x) / cam.k, fromY = current >= 0 ? Y[current] : (H / 2 - cam.y) / cam.k;
+  let best = -1, cost = Infinity;
+  for (let i = 0; i < N; i++) {
+    if (!lit[i] || i === current) continue;
+    const ahead = (X[i] - fromX) * dx + (Y[i] - fromY) * dy, off = Math.abs((X[i] - fromX) * dy) + Math.abs((Y[i] - fromY) * dx);
+    const price = current < 0 ? Math.abs(ahead) + off : ahead + off * 2.5;
+    if ((current < 0 || ahead > 1e-3) && price < cost) { cost = price; best = i; }
+  }
+  if (best >= 0) choose(best, false);
+}
+function setLasso(on) {
+  lassoing = on;
+  $("lasso").setAttribute("aria-pressed", on);
+  canvas.className = on ? "draw" : "";
+}
+function setPaint(on) {
+  painting = on;
+  $("paint").setAttribute("aria-pressed", on); $("listen").setAttribute("aria-pressed", !on);
+}
+const KEYS = [["Drag", "Move around"], ["Wheel", "Zoom"], ["Arrows", "Go to the next sound over"], ["Space", "Play or stop"], ["P", "Pick or unpick"],
+  ...(PADS ? [["M", "Switch between Listen and Pick"]] : [["L", "Lasso, or hold Shift and drag"]]), ["+ and −", "Zoom"], ["0", "Show the whole map"], ["/", "Search"], ["Esc", "Stop, or close a menu"], ...(PADS ? [["Filled part", "How long the sound is"]] : [])];
+$("keys-menu").firstElementChild.append(...KEYS.flatMap(([key, does]) => [make("dt", key), make("dd", does)]));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    const open = document.querySelector(".menu.open");
+    if (open) { const button = document.querySelector(`[aria-controls=${open.id}]`); shut(); button.focus(); }
+    else if (lassoing || outline) { outline = null; press = null; setLasso(false); wake(); }
+    else if (playing >= 0) stop();
+    else if ($("query").value) { $("query").value = ""; search(); }
+    else choose(-1);
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches("input[type=search], textarea")) return;
+  if (event.key === "/") { event.preventDefault(); $("query").focus(); return; }
+  if (event.target !== canvas && event.target !== document.body) return;
+  const act = {
+    ArrowLeft: () => step(-1, 0), ArrowRight: () => step(1, 0), ArrowUp: () => step(0, -1), ArrowDown: () => step(0, 1),
+    " ": toggle, Enter: toggle, p: () => { if (current >= 0) pick([current], !picked.has(current)); },
+    "+": () => zoom(1.5), "=": () => zoom(1.5), "-": () => zoom(1 / 1.5), 0: () => fit(),
+    l: () => { if (!PADS) setLasso(!lassoing); }, m: () => { if (PADS) setPaint(!painting); },
+  }[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+  if (act) { event.preventDefault(); act(); }
+});
+
+// Menus and buttons
+
+function shut() {
+  document.querySelectorAll(".menu.open").forEach(menu => {
+    menu.classList.remove("open");
+    document.querySelector(`[aria-controls=${menu.id}]`).setAttribute("aria-expanded", false);
+  });
+}
+for (const button of document.querySelectorAll("[aria-controls]")) button.onclick = event => {
+  event.stopPropagation();
+  const menu = $(button.getAttribute("aria-controls")), open = !menu.classList.contains("open");
+  shut();
+  menu.classList.toggle("open", open); button.setAttribute("aria-expanded", open);
+};
+document.addEventListener("pointerdown", event => { if (!event.target.closest(".anchor")) shut(); });
+document.addEventListener("focusin", event => { if (!event.target.closest(".anchor")) shut(); });
+$("play").onclick = toggle;
+$("pick").onclick = () => pick([current], !picked.has(current));
+$("copy").onclick = copy;
+$("in").onclick = () => zoom(1.6);
+$("out").onclick = () => zoom(1 / 1.6);
+$("fit").onclick = () => fit();
+$("lasso").onclick = () => setLasso(!lassoing);
+$("listen").onclick = () => setPaint(false);
+$("paint").onclick = () => setPaint(true);
+$("theme").onclick = () => { document.documentElement.dataset.theme = dark ? "light" : "dark"; readColors(); wake(); };
+$("query").oninput = search;
+$("query").onkeydown = event => { if (event.key === "Enter" && litCount) { fit([...Array(N).keys()].filter(i => lit[i])); } };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); wake(); });
+
+$("mode").hidden = !PADS; $("lasso").hidden = PADS; $("tree").hidden = !DESK;
+readColors(); survey(); buildFilters(); showCard(); showPicks(); search();
+new ResizeObserver(resize).observe($("stage"));
+resize();
+</script>
+</body>
+</html>
