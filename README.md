@@ -20,6 +20,26 @@ timecode.*
 - **Keeps your originals safe.** Every edit is saved as a new file.
 - **Finds your folders for you.** It reads the ones you've already added in Telescope.
 
+## Choose your AI model
+
+For the best results, use a model that can hear. It can listen to your sounds before it recommends
+one, then check what it makes and fix anything that sounds wrong.
+
+| Model | Hears audio | Watches video | Set it up |
+| --- | --- | --- | --- |
+| **GPT-6.3 Astra** (recommended) | Yes | No | [ChatGPT and Codex](docs/chatgpt.md) |
+| **Gemini 4 Neon or Helium** (recommended) | Yes | Yes | [Google Gemini](docs/gemini.md) |
+| **Gemini 3.8 Flash** | Yes | Yes | [Google Gemini](docs/gemini.md) |
+| **Claude**, any model | No | No | [Claude](docs/claude.md) |
+| **Grok**, any chat model | No | No | [Grok](docs/grok.md) |
+
+Claude and Grok take only text and images. They can still find, edit and layer your sounds using tags
+and measurements, but they can't check a result by ear.
+
+When a model listens, short clips of your sounds go to the company that runs it. Read
+[Letting a model listen](docs/choosing-a-model.md) first. It covers your sounds' license, privacy and
+how to turn listening off. Whichever model you use, listen before you commit to a sound.
+
 ## Quick start
 
 You need Windows, macOS or Linux, and some sounds on your computer.
@@ -165,24 +185,12 @@ Night scene v01/
 | **Listen** | `listen_to_sound`, for models that take audio |
 | **Organize** | `index_library`, `library_overview`, `edit_shortlist`, `show_shortlist` |
 
-## Best results: use a model that can hear
-
-Any assistant can choose from the tags in each file and from measurements such as loudness and
-brightness. **GPT-6.3 Astra in Codex** and **Gemini 3.8 Flash in Gemini CLI** can also listen to your
-sounds. They can check their own work too, and fix a clip that doesn't sound right. Clips go to the
-company that runs the assistant, so read [Choosing a model](docs/choosing-a-model.md) first.
-
-Claude and Grok models take text and images only, so they can't hear your sounds or check a result by
-ear. Every other tool still works with them.
-
-Whichever you use, listen before you commit to a sound. Say "play it" to hear any result.
-
 ## Documentation
 
 - **[User guide](docs/user-guide.md):** what to ask for, what each edit does, and fixes for common
   problems.
-- **[Choosing a model](docs/choosing-a-model.md):** which assistants can hear your sounds, and how
-  to turn that off.
+- **[Letting a model listen](docs/choosing-a-model.md):** what a model hears, and how to turn
+  listening off.
 - **[Agent guide](docs/agent-guide.md):** how an AI agent should use the tools.
 - **[Command line](docs/command-line.md):** every tool from a terminal or a script, without MCP.
 - **[AGENTS.md](AGENTS.md):** for people and coding agents changing this project.

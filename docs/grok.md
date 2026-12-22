@@ -24,8 +24,9 @@ may have it. Run `grok inspect` to see.
 
 Grok's chat models take text and images, but no audio or video. Grok can find, edit and layer your sounds using
 their tags and measurements, but it can't hear them or check a result by ear, so listen to each one
-yourself. For an assistant that can hear, see [Choosing a model](choosing-a-model.md), which also
-shows how to turn listening off.
+yourself. To use a model that can hear, see
+[Choose your AI model](../README.md#choose-your-ai-model). You can also
+[turn listening off](choosing-a-model.md).
 
 ## Grok on the web
 
