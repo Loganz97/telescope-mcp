@@ -32,7 +32,6 @@ uv run ruff format .
 | `src/telescope_mcp/spotting.py` | Writes a cue sheet out as stems, cue files and a CSV list |
 | `src/telescope_mcp/config.py` | Finds Telescope's own files and the export folder |
 | `src/telescope_mcp/cli.py` | Terminal commands |
-| `examples/rainy_night.py` | Generates its own sounds and builds the README's demo scene. `docs/demo/` holds the video. |
 
 ## Rules
 
